@@ -4,6 +4,8 @@
 
 Makes a video or audio file small enough to send. Drop a file, and a wheel opens with sizes: Discord 10 MB, Email 25 MB, Discord Nitro 50 MB, WhatsApp 100 MB, or Custom. Next to it, a size slider shows the target as a % of the original, and you can type any target in MB. Pick MP4 or WebM, mute the sound if you don't need it, and click Shrink. You get a new copy at or under that size. Your original file is never changed.
 
+![Crunchwheel desktop app: a 38 MB video set to 10 MB on the size wheel](screenshot.png)
+
 The wheel design is inspired by [Swivel](https://github.com/jonathanlotan/Swivel), an open-source file converter for the Mac.
 
 ## Desktop app (use this one)
