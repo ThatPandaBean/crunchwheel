@@ -9,7 +9,7 @@
 <style>
   :root {
     --bg: #0d0b16; --text: #f2f0f7; --muted: #a39fb4; --line: rgba(255,255,255,.12);
-    --glass: rgba(34,31,50,.62); --slice: rgba(255,255,255,.05); --accent: #0a84ff;
+    --glass: rgba(34,31,50,.62); --slice: rgba(255,255,255,.05); --accent: #0a84ff; --accent-strong: #0066d6; --ok: #30d158;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -32,7 +32,7 @@
   kbd { font: 600 .8rem ui-monospace, Consolas, monospace; padding: 1px 6px; border: 1px solid var(--line);
         border-radius: 5px; background: rgba(255,255,255,.06); color: var(--text); }
 
-  main { width: min(640px, 100%); margin-top: 26px; flex: 1; display: grid; place-items: center; }
+  main { width: min(640px, 100%); margin-top: 24px; display: grid; justify-items: center; gap: 20px; }
 
   /* drop card */
   #drop {
@@ -44,11 +44,12 @@
   #drop:hover, #drop:focus-visible, body.dragging #drop { border-color: var(--accent); background: rgba(10,132,255,.10); outline: none; }
   #drop strong { display: block; font-size: 1.15rem; margin: 14px 0 2px; }
   #drop span { color: var(--muted); }
+  body.has-file #drop { display: none; }
+  #wheel, #panel { display: none; }
+  body.has-file #wheel, body.has-file #panel { display: block; }
 
   /* wheel */
-  #wheel { position: relative; width: min(420px, 92vw); aspect-ratio: 1; display: none; }
-  body.has-file #wheel { display: block; }
-  body.has-file #drop { display: none; }
+  #wheel { position: relative; width: min(380px, 88vw); aspect-ratio: 1; }
   #wheel::before {   /* frosted disc behind the slices */
     content: ""; position: absolute; inset: 1%; border-radius: 50%;
     background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
@@ -59,8 +60,9 @@
   .slice text { fill: var(--text); font-size: 15px; font-weight: 600; text-anchor: middle; pointer-events: none; }
   .slice text.sub { fill: var(--muted); font-size: 12.5px; font-weight: 500; }
   .slice { cursor: pointer; outline: none; }
-  .slice:hover path, .slice:focus-visible path { fill: var(--accent); }
-  .slice:hover text, .slice:focus-visible text { fill: #fff; }
+  .slice:hover path, .slice:focus-visible path { fill: rgba(10,132,255,.45); }
+  .slice.sel path { fill: var(--accent-strong); }
+  .slice.sel text, .slice:hover text, .slice:focus-visible text { fill: #fff; }
   .slice.off { cursor: default; opacity: .35; }
   .slice.off:hover path { fill: var(--slice); }
   .slice.off:hover text { fill: var(--text); }
@@ -78,31 +80,54 @@
                display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #hub .size { color: var(--muted); font-size: .82rem; }
   #hub .big { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-  #hub input { width: 78%; font: inherit; font-weight: 600; font-size: 1.1rem; text-align: center; color: var(--text);
-               background: rgba(255,255,255,.08); border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
-  #hub input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   #ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); display: none; }
   body.busy #ring, body.done #ring { display: block; }
   #ring circle { fill: none; stroke-width: 5; }
   #ring .track { stroke: rgba(255,255,255,.08); }
   #ring .fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .25s; }
-  body.done #ring .fill { stroke: #30d158; }
+  body.done #ring .fill { stroke: var(--ok); }
+
+  /* the size panel */
+  #panel {
+    width: 100%; border-radius: 18px; padding: 18px 20px; background: var(--glass);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .lbl { color: var(--muted); font-size: .88rem; }
+  select, .num {
+    font: inherit; color: var(--text); background: rgba(255,255,255,.07); border: 1px solid var(--line);
+    border-radius: 10px; padding: 7px 10px;
+  }
+  select { width: 100%; margin-top: 6px; }
+  select option { background: #1c1930; }
+  .rec { color: #c3b8ff; font-size: .82rem; margin-top: 6px; min-height: 1.2em; }
+  #size { width: 100%; margin: 10px 0 4px; accent-color: var(--accent); height: 22px; }
+  .num { width: 92px; text-align: right; font-weight: 650; padding: 4px 8px; }
+  .facts { display: grid; gap: 2px; font-size: .92rem; }
+  .facts b { font-weight: 650; }
+  #hint { color: #ffb4a8; font-size: .85rem; min-height: 1.3em; margin-top: 8px; }
+  button {
+    font: inherit; font-weight: 600; font-size: .9rem; color: var(--text); background: rgba(255,255,255,.08);
+    border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer;
+  }
+  button:hover:not(:disabled), button:focus-visible { background: rgba(255,255,255,.16); outline: none; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent-strong); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #0057b8; }
+  button[aria-pressed="true"] { background: rgba(10,132,255,.25); box-shadow: inset 0 0 0 1px var(--accent); }
+  #go { min-width: 120px; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+  body.busy #panel, body.done #panel { opacity: .5; pointer-events: none; }
 
   /* bottom pill */
   #bar {
-    margin-top: 26px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
     padding: 6px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px); box-shadow: inset 0 0 0 1px var(--line); max-width: min(640px, 100%);
+    margin-top: 20px;
   }
   #bar:empty { display: none; }
-  #status { padding: 6px 12px; color: var(--text); font-size: .9rem; }
-  #bar button {
-    font: inherit; font-weight: 600; font-size: .9rem; color: var(--text); background: rgba(255,255,255,.08); border: 0;
-    border-radius: 999px; padding: 8px 16px; cursor: pointer;
-  }
-  #bar button:hover, #bar button:focus-visible { background: rgba(255,255,255,.16); outline: none; }
-  #bar button.primary { background: var(--accent); color: #fff; }
-  #bar button.primary:hover { background: #3b9bff; }
+  #status { padding: 6px 12px; font-size: .9rem; text-align: center; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -112,11 +137,11 @@
   <img src="icon.svg" alt="">
   <div>
     <h1>Crunchwheel</h1>
-    <p>Drop a video or audio file, pick a size on the wheel, send it.</p>
+    <p>Drop a video or audio file, pick a size, send it.</p>
   </div>
 </header>
-<p class="note">Runs inside this tab: your file is never uploaded. It's slower than the
-  desktop app and can't open files over 2 GB. <kbd>Esc</kbd> closes the wheel.</p>
+<p class="note">Runs inside this tab: your file is never uploaded. Files over 2 GB need the
+  desktop app. <kbd>Esc</kbd> starts over.</p>
 
 <main>
   <div id="drop" role="button" tabindex="0" aria-label="Choose a video or audio file">
@@ -132,8 +157,8 @@
   <input id="pick" type="file" accept="video/*,audio/*" hidden>
 
   <div id="wheel">
-    <svg viewBox="0 0 400 400" id="slices" aria-label="Pick a size"></svg>
-    <div id="hub">
+    <svg viewBox="0 0 400 400" id="slices" aria-label="Size presets"></svg>
+    <div id="hub" title="Start over">
       <svg id="ring" viewBox="0 0 100 100" aria-hidden="true">
         <circle class="track" cx="50" cy="50" r="46"/>
         <circle class="fill" cx="50" cy="50" r="46" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
@@ -141,13 +166,38 @@
       <div id="hubText"></div>
     </div>
   </div>
+
+  <section id="panel" aria-label="Size settings">
+    <label class="lbl" for="fmt">File format</label>
+    <select id="fmt">
+      <option value="mp4">MP4</option>
+      <option value="webm">WebM</option>
+    </select>
+    <div class="rec" id="rec"></div>
+
+    <div class="row" style="margin-top:12px">
+      <label class="lbl" for="size">Size</label><span id="pct" class="lbl"></span>
+    </div>
+    <input id="size" type="range" min="1" max="100" step="0.1" value="50">
+    <div class="row">
+      <div class="facts">
+        <div>Original size: <span id="orig"></span></div>
+        <div><b>Target size:</b> <input id="target" class="num" type="number" min="0.1" step="0.1" inputmode="decimal" aria-label="Target size in MB"> <b>MB</b></div>
+      </div>
+      <button id="reset" type="button">↺ Reset</button>
+    </div>
+    <div id="hint" role="status"></div>
+    <hr>
+    <div class="row">
+      <button id="mute" type="button" aria-pressed="false">🔊 Sound on</button>
+      <button id="go" type="button" class="primary">Shrink</button>
+    </div>
+  </section>
 </main>
 
 <div id="bar" aria-live="polite"></div>
 
 <script type="module">
-import { FFmpeg } from "./vendor/ffmpeg/index.js";
-
 // ---- the size logic (same numbers as plan() in crunchwheel.py) ----
 const MB = 1_000_000, OVERHEAD = 0.96, MIN_VIDEO_KBPS = 100;
 function plan(duration, targetMb, hasVideo, height, hasAudio) {
@@ -163,17 +213,20 @@ function plan(duration, targetMb, hasVideo, height, hasAudio) {
   const cap = video >= 2500 ? 1080 : video >= 1200 ? 720 : 480;
   return { videoKbps: video, audioKbps: audio, height: Math.min(cap, height) };
 }
+const minMb = (d, kbps) => kbps * 1000 * d / 8 / OVERHEAD / MB;
+const smallestMb = i => minMb(i.duration, i.hasVideo ? MIN_VIDEO_KBPS + (i.hasAudio && !muted ? 48 : 0) : 32);
 const tooSmall = (d, kbps) =>
   `That target is too small for ${(d / 60).toFixed(1)} minutes of media. ` +
-  `It needs at least about ${Math.round(kbps * 1000 * d / 8 / OVERHEAD / MB)} MB to stay watchable.`;
+  `It needs at least about ${minMb(d, kbps).toFixed(1)} MB to stay watchable.`;
 
-// ---- page ----
+// ---- page state ----
 const $ = id => document.getElementById(id);
 const PRESETS = [["Discord", 10], ["Email", 25], ["Discord Nitro", 50], ["WhatsApp", 100]];
 const LIMIT_2GB = 2 * 1024 ** 3;
-let file = null, busy = false, ffmpeg = null, log = [];
+let file = null, info = null, busy = false, muted = false, ffmpeg = null, log = [];
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mbText = b => (b / MB).toFixed(b < 10 * MB ? 2 : 1) + " MB";
+const round1 = x => Math.round(x * 10) / 10;
 
 function setMode(mode) {   // idle | pick | busy | done
   document.body.classList.toggle("has-file", mode !== "idle");
@@ -191,7 +244,7 @@ function bar(text, buttons = []) {
 }
 function progress(f) { $("ring").querySelector(".fill").style.strokeDashoffset = 1 - Math.max(0, Math.min(1, f)); }
 
-// draw the wheel: four presets + Custom, starting at the top
+// ---- the wheel: four presets + Custom ----
 const SLICES = [...PRESETS.map(([name, mb]) => ({ name, mb })), { name: "Custom", mb: null }];
 const C = 200, R = 196, r = 82;
 const pt = (rad, deg) => {
@@ -206,14 +259,17 @@ SLICES.forEach((s, i) => {
   g.innerHTML = `<path d="M ${pt(R, a0)} A ${R} ${R} 0 0 1 ${pt(R, a1)} L ${pt(r, a1)} A ${r} ${r} 0 0 0 ${pt(r, a0)} Z"/>
     <text x="${lx}" y="${+ly - 4}">${s.name}</text>
     <text class="sub" x="${lx}" y="${+ly + 14}">${s.mb ? s.mb + " MB" : "any size"}</text>`;
-  const go = () => !g.classList.contains("off") && (s.mb ? start(s.mb) : askCustom());
+  const go = () => {
+    if (g.classList.contains("off") || busy) return;
+    if (s.mb) setTarget(s.mb); else { $("target").focus(); $("target").select(); }
+  };
   g.onclick = go;
   g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
   s.el = g;
   $("slices").append(g);
 });
 
-// file in
+// ---- file in ----
 $("drop").onclick = () => $("pick").click();
 $("drop").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("pick").click(); } };
 $("pick").onchange = e => { choose(e.target.files[0]); e.target.value = ""; };
@@ -223,46 +279,156 @@ addEventListener("dragleave", () => document.body.classList.toggle("dragging", -
 addEventListener("dragover", e => e.preventDefault());
 addEventListener("drop", e => { e.preventDefault(); depth = 0; document.body.classList.remove("dragging"); choose(e.dataTransfer.files[0]); });
 addEventListener("keydown", e => { if (e.key === "Escape" && !busy && file) reset(); });
-$("hub").onclick = () => { if (!busy && !$("hub").querySelector("input")) reset(); };
+$("hub").onclick = () => { if (!busy) reset(); };
 
 function reset() {
-  file = null; setMode("idle"); bar(""); progress(0); $("drop").focus();
+  file = info = null; setMode("idle"); bar(""); progress(0); $("drop").focus();
+}
+function backToPick(f) {   // same file, keep the slider, format and mute as they were
+  setMode("pick"); progress(0);
+  hub(`<div><div class="cap">Shrink</div><div class="name">${esc(f.name)}</div><div class="size">${mbText(f.size)}</div></div>`);
+  bar("Change the size or format, then Shrink.");
+  updateTarget();
 }
 
-function choose(f) {
+async function choose(f) {
   if (!f || busy) return;
   if (!/^(video|audio)\//.test(f.type) && !/\.(mp4|mov|mkv|avi|webm|m4v|wmv|flv|3gp|mts|m2ts|ts|mp3|m4a|wav|flac|aac|ogg|opus|wma|aiff?)$/i.test(f.name))
     return bar("That doesn't look like a video or audio file.");
-  file = f; setMode("pick"); progress(0);
-  hub(`<div><div class="cap">Shrink to</div><div class="name">${esc(f.name)}</div><div class="size">${mbText(f.size)}</div></div>`);
-  let anyOn = false;
+  file = f; info = null; setMode("pick"); progress(0);
+  hub(`<div><div class="cap">Shrink</div><div class="name">${esc(f.name)}</div><div class="size">${mbText(f.size)}</div></div>`);
+  $("orig").textContent = mbText(f.size);
   for (const s of SLICES) {
     const off = s.mb !== null && f.size <= s.mb * MB;
     s.el.classList.toggle("off", off);
     s.el.setAttribute("tabindex", off ? "-1" : "0");
     s.el.setAttribute("aria-label", s.mb ? `${s.name}, ${s.mb} MB${off ? ", already smaller" : ""}` : "Custom size");
     s.el.querySelector(".sub").textContent = off ? "already under" : s.mb ? s.mb + " MB" : "any size";
-    anyOn ||= !off && s.mb !== null;
   }
-  if (f.size > LIMIT_2GB) bar("This file is over 2 GB. The browser can't open it, so use the desktop app.", [["Choose another", reset]]);
-  else bar(anyOn ? "Pick a size. Click the middle to cancel." : "Already under every preset. Use Custom for a smaller size.");
-  SLICES.find(s => !s.el.classList.contains("off"))?.el.focus();
+  resetControls();
+  bar(f.size > LIMIT_2GB ? "This file is over 2 GB. The browser can't open it, so use the desktop app."
+                         : "Pick a size on the wheel or the slider, then Shrink.", f.size > LIMIT_2GB ? [["Choose another", reset]] : []);
+  try { info = await inspect(f); } catch { info = null; }   // duration etc., for the slider's lower end
+  if (file !== f) return;
+  $("mute").disabled = !!info && !info.hasVideo;
+  $("rec").textContent = info && !info.hasVideo ? "✓ MP4 saves as M4A audio, which plays everywhere" : "✓ MP4 plays everywhere";
+  updateTarget();
 }
 
-function askCustom() {
-  hub(`<form id="cf"><div class="cap">Size in MB</div><input id="cmb" type="number" min="0.1" step="any" inputmode="decimal" aria-label="Size in MB"></form>`);
-  bar("Type a size and press Enter.", [["Shrink", () => $("cf").requestSubmit(), true], ["Back", () => choose(file)]]);
-  $("cmb").focus();
-  $("cf").onsubmit = e => {
-    e.preventDefault();
-    const mb = parseFloat($("cmb").value);
-    mb > 0 ? start(mb) : bar("Type a size in MB, like 8 or 15.", [["Back", () => choose(file)]]);
+// ---- the panel: slider, target, format, mute, reset ----
+function defaultMb() {
+  const under = PRESETS.map(p => p[1]).filter(mb => mb * MB < file.size * 0.97);
+  return under.length ? under[0] : round1(file.size / MB / 2);
+}
+function resetControls() {
+  muted = false; $("fmt").value = "mp4";
+  $("mute").setAttribute("aria-pressed", "false"); $("mute").textContent = "🔊 Sound on";
+  setTarget(defaultMb());
+}
+function setTarget(mb) {
+  const pct = Math.max(0.1, Math.min(100, mb * MB / file.size * 100));
+  $("size").value = pct;
+  $("target").value = round1(mb);
+  updateTarget();
+}
+function targetMb() { return parseFloat($("target").value); }
+function updateTarget() {
+  const mb = targetMb(), pct = mb * MB / file.size * 100;
+  $("pct").textContent = isFinite(pct) ? (pct < 10 ? pct.toFixed(1) : Math.round(pct)) + "%" : "";
+  for (const s of SLICES) s.el.classList.toggle("sel", s.mb !== null && Math.abs(s.mb - mb) < 0.05);
+  let why = "";
+  if (!(mb > 0)) why = "Type a size in MB, like 8 or 15.";
+  else if (mb * MB >= file.size && !muted) why = `That's not smaller than the original (${mbText(file.size)}).`;
+  else if (info && mb < smallestMb(info)) why = `Too small for ${(info.duration / 60).toFixed(1)} min of ${info.hasVideo ? "video" : "audio"}. Try at least ${Math.ceil(smallestMb(info) * 10) / 10} MB.`;
+  $("hint").textContent = why;
+  $("go").disabled = !!why || file.size > LIMIT_2GB;
+}
+$("size").oninput = () => { $("target").value = round1($("size").value / 100 * file.size / MB); updateTarget(); };
+$("target").oninput = () => {
+  const mb = targetMb();
+  if (mb > 0) $("size").value = Math.max(0.1, Math.min(100, mb * MB / file.size * 100));
+  updateTarget();
+};
+$("target").onkeydown = e => { if (e.key === "Enter" && !$("go").disabled) start(); };
+$("reset").onclick = () => { resetControls(); bar("Pick a size on the wheel or the slider, then Shrink."); };
+$("mute").onclick = () => {
+  muted = !muted;
+  $("mute").setAttribute("aria-pressed", String(muted));
+  $("mute").textContent = muted ? "🔇 Muted" : "🔊 Sound on";
+  updateTarget();
+};
+$("fmt").onchange = () => {
+  const webm = $("fmt").value === "webm";
+  $("rec").textContent = webm ? "Often a bit smaller, but some phones and apps can't play WebM"
+                              : info && !info.hasVideo ? "✓ MP4 saves as M4A audio, which plays everywhere" : "✓ MP4 plays everywhere";
+};
+$("go").onclick = () => start();
+
+// ---- engines: the browser's own (usually hardware) encoder first, ffmpeg.wasm as the fallback ----
+let mb = null;
+const mediabunny = async () => mb ??= await import("./vendor/mediabunny/mediabunny.min.mjs");
+
+async function inspect(f) {
+  try {
+    const { Input, ALL_FORMATS, BlobSource } = await mediabunny();
+    const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) });
+    const duration = await input.computeDuration();
+    const vt = await input.getPrimaryVideoTrack(), at = await input.getPrimaryAudioTrack();
+    const w = vt ? await vt.getDisplayWidth() : 0, h = vt ? await vt.getDisplayHeight() : 0;
+    if (!(duration > 0)) throw new Error("no duration");
+    return { duration, hasVideo: !!vt, w, h, height: Math.min(w, h), hasAudio: !!at };
+  } catch {
+    if (f.size > LIMIT_2GB) throw new Error("too big");
+    await loadFFmpeg();
+    return withMount(f, src => probe(src));
+  }
+}
+
+// One encode with Mediabunny. Returns the bytes, or null if this browser can't do this file.
+async function fastEncode(f, s, webm) {
+  try { return await fastEncodeOrThrow(f, s, webm); } catch { return null; }
+}
+async function fastEncodeOrThrow(f, s, webm) {
+  const { Input, Output, Conversion, ALL_FORMATS, BlobSource, BufferTarget, Mp4OutputFormat, WebMOutputFormat, Quality, canEncodeAudio } = await mediabunny();
+  s = { ...s };
+  if (s.audioKbps) {
+    // Some built-in encoders only take a few bitrates (Windows' AAC: 96/128/160/192 kbps). Use the
+    // closest one the browser accepts; for video, take any extra audio bits back out of the video.
+    const codec = webm ? "opus" : "aac";
+    const ok = [];
+    for (const kb of [...new Set([s.audioKbps, 96, 128, 160, 192])].sort((a, b) => a - b))
+      if (await canEncodeAudio(codec, { numberOfChannels: 2, sampleRate: 48000, quality: new Quality({ bitrate: kb * 1000 }) })) ok.push(kb);
+    const pick = info.hasVideo ? ok.find(kb => kb >= s.audioKbps) : ok.filter(kb => kb <= s.audioKbps).pop();
+    if (!pick) return null;
+    if (info.hasVideo) s.videoKbps -= pick - s.audioKbps;
+    if (info.hasVideo && s.videoKbps < MIN_VIDEO_KBPS) return null;
+    s.audioKbps = pick;
+  }
+  const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) });
+  const vt = info.hasVideo ? await input.getPrimaryVideoTrack() : null;
+  const at = await input.getPrimaryAudioTrack();
+  const output = new Output({ format: webm ? new WebMOutputFormat() : new Mp4OutputFormat(), target: new BufferTarget() });
+  const video = !vt ? undefined : {   // the browser picks hardware when it can
+    codec: webm ? "vp9" : "avc", forceTranscode: true,
+    quality: new Quality({ bitrate: s.videoKbps * 1000 }),
+    ...(info.height > s.height ? (info.w >= info.h ? { height: s.height } : { width: s.height }) : {}),
   };
+  const audio = muted || !s.audioKbps ? { discard: true }
+    : { codec: webm ? "opus" : "aac", forceTranscode: true, numberOfChannels: 2, sampleRate: 48000,
+        quality: new Quality({ bitrate: s.audioKbps * 1000 }) };
+  let conv;
+  try { conv = await Conversion.init({ input, output, video, audio }); } catch { return null; }
+  const lost = conv.discardedTracks.some(d => d.reason !== "discarded_by_user" && (d.track === vt || d.track === at));
+  if (!conv.isValid || lost) return null;
+  conv.onProgress = p => setProgress(p);
+  try { await conv.execute(); } catch { return null; }
+  return new Uint8Array(output.target.buffer);
 }
 
 async function loadFFmpeg() {
   if (ffmpeg) return;
-  hub(`<div><div class="cap">Loading</div><div class="size">encoder, about 32 MB, first time only</div></div>`);
+  hub(`<div><div class="cap">Loading</div><div class="size">backup encoder, about 32 MB</div></div>`);
+  const { FFmpeg } = await import("./vendor/ffmpeg/index.js");
   ffmpeg = new FFmpeg();
   ffmpeg.on("log", ({ message }) => log.push(message));
   await ffmpeg.load({
@@ -270,22 +436,19 @@ async function loadFFmpeg() {
     wasmURL: new URL("vendor/core/ffmpeg-core.wasm", location.href).href,
   });
 }
-
+async function withMount(f, fn) {
+  await ffmpeg.createDir("/in").catch(() => {});
+  await ffmpeg.mount("WORKERFS", { files: [f] }, "/in");   // reads from disk, no full copy in memory
+  try { return await fn("/in/" + f.name); } finally { await ffmpeg.unmount("/in").catch(() => {}); }
+}
 async function run(args, lo, hi) {
-  const onProg = ({ progress: p }) => {
-    if (p >= 0 && p <= 1) {
-      const f = lo + (hi - lo) * p;
-      progress(f);
-      const pct = $("pct"); if (pct) pct.textContent = Math.round(f * 100) + "%";
-    }
-  };
+  const onProg = ({ progress: p }) => { if (p >= 0 && p <= 1) setProgress(lo + (hi - lo) * p); };
   ffmpeg.on("progress", onProg);
   log = [];
   const code = await ffmpeg.exec(args);
   ffmpeg.off("progress", onProg);
   return code;
 }
-
 async function probe(path) {
   await run(["-hide_banner", "-i", path], 0, 0);   // "fails" (no output) but prints the info we need
   const text = log.join("\n");
@@ -294,71 +457,88 @@ async function probe(path) {
   const duration = +d[1] * 3600 + +d[2] * 60 + +d[3];
   const video = log.find(l => /Stream #.*Video:/.test(l) && !/attached pic/.test(l));
   const dims = video && video.match(/\b(\d{2,5})x(\d{2,5})\b/);
-  return { duration, hasVideo: !!dims, height: dims ? Math.min(+dims[1], +dims[2]) : 0,
-           hasAudio: log.some(l => /Stream #.*Audio:/.test(l)) };
+  return { duration, hasVideo: !!dims, w: dims ? +dims[1] : 0, h: dims ? +dims[2] : 0,
+           height: dims ? Math.min(+dims[1], +dims[2]) : 0, hasAudio: log.some(l => /Stream #.*Audio:/.test(l)) };
 }
-
-async function encode(src, out, s, duration) {
-  const h = s.height;
+// Accurate two-pass encode with ffmpeg.wasm (slow, but reads more formats).
+async function slowEncode(src, s, webm, out) {
+  if (!info.hasVideo) {
+    if (await run(["-y", "-i", src, "-map", "0:a:0", "-vn", "-c:a", webm ? "libopus" : "aac", "-b:a", `${s.audioKbps}k`, out], 0, 1))
+      throw new Error("Encoding failed.");
+    return (await ffmpeg.readFile(out)).length;
+  }
+  const h = s.height, v = s.videoKbps;
   const scale = `scale=w='if(gte(iw,ih),-2,min(iw,${h}))':h='if(gte(iw,ih),min(ih,${h}),-2)'`;
-  const v = s.videoKbps;
-  const x264 = ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                "-b:v", `${v}k`, "-maxrate", `${Math.floor(v * 1.5)}k`, "-bufsize", `${v * 2}k`];
-  const common = ["-i", src, "-map", "0:v:0", "-map", "0:a:0?", "-vf", scale, "-sn", "-dn"];
-  const audio = s.audioKbps ? ["-c:a", "aac", "-b:a", `${s.audioKbps}k`] : ["-an"];
-  if (await run([...common, ...x264, "-pass", "1", "-an", "-f", "null", "/dev/null"], 0, 0.5)) throw new Error("Encoding failed (pass 1).");
-  if (await run(["-y", ...common, ...x264, "-pass", "2", ...audio, "-movflags", "+faststart", out], 0.5, 1)) throw new Error("Encoding failed (pass 2).");
+  const codec = webm ? ["-c:v", "libvpx-vp9", "-deadline", "good", "-cpu-used", "5", "-row-mt", "1"]
+                     : ["-c:v", "libx264", "-preset", "veryfast", "-x264-params", "mbtree=0"];   // mbtree's stats file breaks in ffmpeg.wasm
+  const two = [...codec, "-pix_fmt", "yuv420p", "-b:v", `${v}k`, "-maxrate", `${Math.floor(v * 1.5)}k`, "-bufsize", `${v * 2}k`];
+  const common = ["-i", src, "-map", "0:v:0", "-vf", scale, "-sn", "-dn"];
+  const audio = s.audioKbps ? ["-map", "0:a:0?", "-c:a", webm ? "libopus" : "aac", "-b:a", `${s.audioKbps}k`] : ["-an"];
+  if (await run([...common, ...two, "-pass", "1", "-an", "-f", "null", "/dev/null"], 0, 0.5)) throw new Error("Encoding failed (pass 1).");
+  if (await run(["-y", ...common, ...two, "-pass", "2", ...audio, ...(webm ? [] : ["-movflags", "+faststart"]), out], 0.5, 1))
+    throw new Error("Encoding failed (pass 2).");
   return (await ffmpeg.readFile(out)).length;
 }
 
-async function start(mb) {
-  if (busy || !file) return;
-  const limit = mb * MB;
-  if (file.size <= limit) return bar(`Already under ${mb} MB (${mbText(file.size)}). Nothing to do.`, [["Back", () => choose(file)]]);
-  if (file.size > LIMIT_2GB) return bar("This file is over 2 GB. The browser can't open it, so use the desktop app.", [["Choose another", reset]]);
+function setProgress(f) {
+  progress(f);
+  const el = $("pctBig"); if (el) el.textContent = Math.round(Math.max(0, Math.min(1, f)) * 100) + "%";
+}
+
+async function start() {
+  if (busy || !file || $("go").disabled) return;
+  const target = targetMb(), limit = target * MB, webm = $("fmt").value === "webm", f = file;
   busy = true; setMode("busy"); progress(0);
   const t0 = performance.now();
-  let mounted = false;
   try {
-    await loadFFmpeg();
-    await ffmpeg.createDir("/in").catch(() => {});
-    await ffmpeg.mount("WORKERFS", { files: [file] }, "/in");  // reads from disk, no full copy in memory
-    mounted = true;
-    const src = "/in/" + file.name;
-    const info = await probe(src);
-    const s = plan(info.duration, mb, info.hasVideo, info.height, info.hasAudio);
-    const out = info.hasVideo ? "out.mp4" : "out.m4a";
-    hub(`<div><div class="cap">To ${mb} MB</div><div class="big" id="pct">0%</div></div>`);
-    let size;
-    if (!info.hasVideo) {
-      bar(`Encoding audio at ${s.audioKbps} kbps...`);
-      if (await run(["-y", "-i", src, "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", `${s.audioKbps}k`, out], 0, 1))
-        throw new Error("Encoding failed.");
-      size = (await ffmpeg.readFile(out)).length;
-    } else {
-      bar(`Shrinking to ${s.height}p at ${s.videoKbps} kbps. Keep this tab open.`);
-      size = await encode(src, out, s, info.duration);
-      if (size > limit) {   // the one retry: aim lower by however much we overshot
+    info ??= await inspect(f);
+    if (muted && !info.hasVideo) throw new Error("This is an audio file, so muting it would leave nothing.");
+    const s = plan(info.duration, target, info.hasVideo, info.height, info.hasAudio && !muted);
+    if (muted || !info.hasAudio) s.audioKbps = 0;
+    const showRing = () => hub(`<div><div class="cap">To ${target} MB</div><div class="big" id="pctBig">0%</div></div>`);
+    showRing();
+    let data = null, how = "";
+    // 1) fast path, with the one retry a bit lower if it lands over
+    bar(info.hasVideo ? `Shrinking to ${s.height}p at ${s.videoKbps} kbps with your browser's encoder...` : `Encoding audio at ${s.audioKbps} kbps...`);
+    data = await fastEncode(f, s, webm);
+    if (data && data.length > limit && info.hasVideo) {
+      const retry = { ...s, videoKbps: Math.floor(s.videoKbps / (data.length / limit) * 0.95) };
+      bar(`A bit over. Retrying at ${retry.videoKbps} kbps...`); setProgress(0);
+      data = await fastEncode(f, retry, webm);
+    }
+    if (data && data.length <= limit) how = "browser encoder";
+    else {   // 2) slow, accurate fallback
+      if (f.size > LIMIT_2GB) throw new Error("Your browser couldn't shrink this file, and it's over 2 GB for the backup encoder. Use the desktop app.");
+      if (webm && info.hasVideo)   // VP9 in ffmpeg.wasm is far too slow (and its two-pass crashes)
+        throw Object.assign(new Error("Your browser can't make a WebM from this file. MP4 works, or use the desktop app."), { offerMp4: true });
+      await loadFFmpeg(); showRing(); setProgress(0);
+      bar("Using the backup encoder (slower, two-pass). Keep this tab open.");
+      const out = webm ? "out.webm" : info.hasVideo ? "out.mp4" : "out.m4a";
+      let size = await withMount(f, src => slowEncode(src, s, webm, out));
+      if (size > limit && info.hasVideo) {
         const retry = { ...s, videoKbps: Math.floor(s.videoKbps / (size / limit) * 0.95) };
         bar(`A bit over. Retrying at ${retry.videoKbps} kbps...`);
-        size = await encode(src, out, retry, info.duration);
+        size = await withMount(f, src => slowEncode(src, retry, webm, out));
       }
+      data = await ffmpeg.readFile(out); await ffmpeg.deleteFile(out);
+      how = "backup encoder";
     }
-    if (size > limit) throw new Error(`Couldn't get under ${mb} MB (best try was ${mbText(size)}). Try a bigger size.`);
-    const data = await ffmpeg.readFile(out);
-    await ffmpeg.deleteFile(out);
-    const name = file.name.replace(/\.[^.]+$/, "") + `_${mb}MB.` + out.split(".")[1];
-    const url = URL.createObjectURL(new Blob([data.buffer], { type: info.hasVideo ? "video/mp4" : "audio/mp4" }));
+    if (data.length > limit) throw new Error(`Couldn't get under ${target} MB (best try was ${mbText(data.length)}). Try a bigger size.`);
+    const ext = webm ? "webm" : info.hasVideo ? "mp4" : "m4a";
+    const type = webm ? (info.hasVideo ? "video/webm" : "audio/webm") : info.hasVideo ? "video/mp4" : "audio/mp4";
+    const name = f.name.replace(/\.[^.]+$/, "") + `_${target}MB${muted ? "_muted" : ""}.${ext}`;
+    const url = URL.createObjectURL(new Blob([data], { type }));
     const save = () => Object.assign(document.createElement("a"), { href: url, download: name }).click();
     progress(1); setMode("done");
-    hub(`<div><div class="cap">Done</div><div class="big">${mbText(size)}</div><div class="size">was ${mbText(file.size)}</div></div>`);
-    bar(`Took ${Math.round((performance.now() - t0) / 1000)}s.`, [["Download", save, true], ["Shrink another", reset]]);
+    hub(`<div><div class="cap">Done</div><div class="big">${mbText(data.length)}</div><div class="size">was ${mbText(f.size)}</div></div>`);
+    bar(`Took ${Math.round((performance.now() - t0) / 1000)}s (${how}).`,
+        [["Download", save, true], ["Try another size", () => backToPick(f)], ["New file", reset]]);
   } catch (e) {
     setMode("pick");
-    hub(`<div><div class="cap">Stopped</div><div class="name">${esc(file.name)}</div></div>`);
-    bar(e.message || String(e), [["Try another size", () => choose(file)], ["Choose another file", reset]]);
+    hub(`<div><div class="cap">Stopped</div><div class="name">${esc(f.name)}</div></div>`);
+    const useMp4 = () => { $("fmt").value = "mp4"; $("fmt").onchange(); backToPick(f); start(); };
+    bar(e.message || String(e), [...(e.offerMp4 ? [["Use MP4", useMp4, true]] : []), ["Back", () => backToPick(f)], ["Choose another file", reset]]);
   } finally {
-    if (mounted) await ffmpeg.unmount("/in").catch(() => {});
     busy = false;
   }
 }

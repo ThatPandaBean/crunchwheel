@@ -1,6 +1,6 @@
 # Crunchwheel
 
-Makes a video or audio file small enough to send. Drop a file, and a wheel opens with sizes: Discord 10 MB, Email 25 MB, Discord Nitro 50 MB, WhatsApp 100 MB, or Custom. Click one and you get a new copy at or under that size. Your original file is never changed.
+Makes a video or audio file small enough to send. Drop a file, and a wheel opens with sizes: Discord 10 MB, Email 25 MB, Discord Nitro 50 MB, WhatsApp 100 MB, or Custom. Next to it, a size slider shows the target as a % of the original, and you can type any target in MB. Pick MP4 or WebM, mute the sound if you don't need it, and click Shrink. You get a new copy at or under that size. Your original file is never changed.
 
 Try it in your browser: https://crunchwheel.vercel.app
 
@@ -8,8 +8,11 @@ The wheel design is inspired by [Swivel](https://github.com/jonathanlotan/Swivel
 
 ## Desktop app (use this one)
 
-Double-click **Crunchwheel.bat**, then drop a file on the window (or click the box to choose one) and pick a size on the wheel.
-You can also drop a file straight onto the Crunchwheel.bat icon. Click the middle of the wheel or press Esc to cancel. Sizes your file is already under are greyed out.
+Double-click **Crunchwheel.bat**, then drop a file on the window (or click the box to choose one). Pick a size on the wheel or drag the slider, then click Shrink.
+You can also drop a file straight onto the Crunchwheel.bat icon. Click the middle of the wheel or press Esc to start over. Sizes your file is already under are greyed out, and the panel warns you if a size is too small to stay watchable. Reset puts the size, format and sound back to the defaults.
+
+- **MP4** plays everywhere (audio-only files save as M4A). **WebM** can be a bit smaller, but some phones and apps can't play it.
+- **Mute** drops the sound, which leaves more room for a sharper picture at the same size. Muted files get `_muted` in the name.
 
 The smaller copy is saved next to the original, named like `video_10MB.mp4` (audio becomes `song_10MB.m4a`). If that name is taken it adds `(2)` instead of overwriting. "Show in folder" opens it in File Explorer.
 
@@ -22,7 +25,7 @@ Command line works too: `python crunchwheel.py "C:\path\video.mov" 10`
 ## Browser version
 
 Use https://crunchwheel.vercel.app, or run it on your own PC by double-clicking **Start-Web.bat** (it opens http://localhost:8790; close the black window to stop it).
-Everything runs in the browser tab. Nothing is uploaded. It is much slower than the desktop app and can't open files over 2 GB (a WebAssembly limit). Results come out as a Download button instead of being saved next to the original.
+Everything runs in the browser tab. Nothing is uploaded. It uses your browser's built-in video encoder (through [Mediabunny](https://mediabunny.dev)), which is usually hardware-accelerated and fast. Files the browser can't read itself (like AVI) go through a slower backup encoder (ffmpeg.wasm), which can't open files over 2 GB and can only make MP4. Results come out as a Download button instead of being saved next to the original.
 
 The local launcher is needed because browsers block ffmpeg.wasm on a double-clicked `file://` page.
 
@@ -40,7 +43,8 @@ then close and reopen PowerShell (or restart the PC) and try again. The browser 
 - `Crunchwheel.bat`: launches the desktop app
 - `icon.png`: the desktop window icon (`web/icon.svg` is the same design)
 - `web/index.html`: the browser version (same size logic)
-- `web/vendor/`: ffmpeg.wasm 0.12 (GPL), so the page works offline
+- `web/vendor/mediabunny/`: Mediabunny 1.66 (MPL-2.0), the fast browser encoder
+- `web/vendor/ffmpeg/`, `web/vendor/core/`: ffmpeg.wasm 0.12 (GPL), the backup encoder
 - `Start-Web.bat`: runs the browser version locally
 
 Pushing to `main` redeploys the site on Vercel automatically.
