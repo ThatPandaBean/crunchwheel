@@ -4,15 +4,15 @@
 
 Makes a video or audio file small enough to send. Drop a file, and a wheel opens with sizes: Discord 10 MB, Email 25 MB, Discord Nitro 50 MB, WhatsApp 100 MB, or Custom. Next to it, a size slider shows the target as a % of the original, and you can type any target in MB. Pick MP4 or WebM, mute the sound if you don't need it, and click Shrink. You get a new copy at or under that size. Your original file is never changed.
 
-![Crunchwheel desktop app: a 38 MB video set to 10 MB on the size wheel](screenshot.png)
-
-<img src="screenshot-web.png" width="460" alt="Crunchwheel in the browser: the same 38 MB video set to 10 MB">
-
 ## Desktop app (use this one)
 
 **Watch out for scams.** Only download Crunchwheel from this GitHub page (github.com/ThatPandaBean/crunchwheel). Copies on other sites, in videos or in messages can be fake or contain malware. The file is unsigned, so Windows may show a SmartScreen warning even for the real one. If you are unsure, skip the .exe and run `crunchwheel.py` from the source here, or use the browser version, which needs no download. Crunchwheel never asks for an account, payment or personal details.
 
 **Heavy compression costs quality.** Under about 20% of the original size, the app shows a quality warning. Shrinking a lot makes video blurry and audio muffled, and you can't get the lost detail back.
+
+![Crunchwheel desktop app: a 38 MB video set to 10 MB on the size wheel](screenshot.png)
+
+<img src="screenshot-web.png" width="460" alt="Crunchwheel in the browser: the same 38 MB video set to 10 MB">
 
 Double-click **Crunchwheel.exe** from the download above. If you cloned this repo instead, double-click **Crunchwheel.bat**, which runs the Python source. Then drop a file on the window (or click the box to choose one). Pick a size on the wheel or drag the slider, then click Shrink.
 You can also drop a file straight onto the Crunchwheel.bat icon. Click the middle of the wheel or press Esc to start over. Sizes your file is already under are greyed out, and the panel warns you if a size is too small to stay watchable. Reset puts the size, format and sound back to the defaults.
