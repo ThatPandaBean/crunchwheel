@@ -221,7 +221,7 @@ const tooSmall = (d, kbps) =>
 
 // ---- page state ----
 const $ = id => document.getElementById(id);
-const PRESETS = [["Discord", 10], ["Email", 25], ["Discord Nitro", 50], ["WhatsApp", 100]];
+const PRESETS = [["Discord", 20], ["Email", 25], ["Instagram", 25], ["WhatsApp", 100]];
 const LIMIT_2GB = 2 * 1024 ** 3;
 let file = null, info = null, busy = false, muted = false, ffmpeg = null, log = [];
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

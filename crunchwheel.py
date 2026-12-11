@@ -6,7 +6,7 @@ Run with no arguments for the window, or:
 """
 import json, os, shutil, subprocess, sys, tempfile, threading, time
 
-PRESETS = [("Discord", 10), ("Email", 25), ("Discord Nitro", 50), ("WhatsApp", 100)]
+PRESETS = [("Discord", 20), ("Email", 25), ("Instagram", 25), ("WhatsApp", 100)]
 MB = 1_000_000          # decimal MB: under the limit whichever way an app counts
 OVERHEAD = 0.96         # keep 4% for the container and rate-control wobble
 MIN_VIDEO_KBPS = 100    # below this even 480p is mush
