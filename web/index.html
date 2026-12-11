@@ -100,7 +100,7 @@
     -moz-appearance: textfield; appearance: textfield;
   }
   .num::-webkit-outer-spin-button, .num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-  .num:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(10,132,255,.25); }
+  .num:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .rec { color: #c3b8ff; font-size: .82rem; margin-top: 8px; min-height: 1.2em; }
   .head { align-items: baseline; margin-top: 16px; }
   #pct { color: var(--text); font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -127,14 +127,14 @@
   #size::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--accent); }
   #size::-webkit-slider-thumb {
     -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%;
-    background: #fff; border: 0; box-shadow: 0 0 0 5px rgba(10,132,255,.28), 0 2px 8px rgba(0,0,0,.5);
+    background: #fff; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.55);
     transition: box-shadow .12s, transform .12s;
   }
   #size::-moz-range-thumb {
     width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 0;
-    box-shadow: 0 0 0 5px rgba(10,132,255,.28), 0 2px 8px rgba(0,0,0,.5);
+    box-shadow: 0 1px 4px rgba(0,0,0,.55);
   }
-  #size:hover::-webkit-slider-thumb, #size:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 8px rgba(10,132,255,.32), 0 2px 8px rgba(0,0,0,.5); }
+  #size:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
   #size:active::-webkit-slider-thumb { transform: scale(1.08); }
   #size:disabled { opacity: .4; cursor: default; }
 
@@ -149,7 +149,7 @@
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button:active:not(:disabled) { transform: scale(.97); }
   button:disabled { opacity: .4; cursor: default; }
-  button.primary { background: var(--accent-strong); color: #fff; box-shadow: 0 4px 14px rgba(0,102,214,.4); }
+  button.primary { background: var(--accent-strong); color: #fff; }
   button.primary:hover:not(:disabled) { background: #0057b8; }
   button[aria-pressed="true"] { background: rgba(10,132,255,.25); box-shadow: inset 0 0 0 1px var(--accent); }
   #go { min-width: 130px; }
