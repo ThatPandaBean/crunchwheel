@@ -3,44 +3,152 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Media Shrinker</title>
+<title>Crunchwheel</title>
+<meta name="description" content="Shrink a video or audio file to a size you can send. Runs in your browser; nothing is uploaded.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 620px; margin: 32px auto; padding: 0 16px; color: #222; }
-  h1 { font-size: 1.4rem; margin-bottom: 4px; }
-  .warn { background: #fff4d6; border: 1px solid #e8c766; padding: 10px 12px; border-radius: 6px; font-size: .9rem; }
-  #drop { border: 2px dashed #999; border-radius: 8px; padding: 32px; text-align: center; cursor: pointer; margin: 16px 0; }
-  #drop.over { border-color: #2a6ce8; background: #eef4ff; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
-  button { font: inherit; padding: 8px 12px; border: 1px solid #888; border-radius: 6px; background: #f6f6f6; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: default; }
-  input[type=number] { font: inherit; width: 90px; padding: 6px; }
-  progress { width: 100%; height: 18px; }
-  #save { display: none; background: #2a6ce8; color: #fff; border-color: #2a6ce8; }
+  :root {
+    --bg: #0d0b16; --text: #f2f0f7; --muted: #a39fb4; --line: rgba(255,255,255,.12);
+    --glass: rgba(34,31,50,.62); --slice: rgba(255,255,255,.05); --accent: #0a84ff;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font: 15px/1.5 -apple-system, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    color: var(--text); background: var(--bg);
+    background-image:
+      radial-gradient(60% 50% at 15% 85%, rgba(76,52,170,.45), transparent 70%),
+      radial-gradient(55% 45% at 85% 70%, rgba(150,44,120,.35), transparent 70%),
+      radial-gradient(50% 40% at 70% 10%, rgba(22,88,180,.30), transparent 70%);
+    background-attachment: fixed;
+    display: flex; flex-direction: column; align-items: center; padding: 28px 16px 40px;
+  }
+  header { width: min(640px, 100%); display: flex; gap: 16px; align-items: center; }
+  header img { width: 56px; height: 56px; flex: none; }
+  h1 { font-size: 1.75rem; line-height: 1.1; margin: 0 0 4px; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); }
+  .note { width: min(640px, 100%); margin: 14px 0 0; color: var(--muted); font-size: .86rem; }
+  kbd { font: 600 .8rem ui-monospace, Consolas, monospace; padding: 1px 6px; border: 1px solid var(--line);
+        border-radius: 5px; background: rgba(255,255,255,.06); color: var(--text); }
+
+  main { width: min(640px, 100%); margin-top: 26px; flex: 1; display: grid; place-items: center; }
+
+  /* drop card */
+  #drop {
+    width: 100%; min-height: 330px; border-radius: 18px; border: 1.5px dashed rgba(255,255,255,.22);
+    background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    display: grid; place-items: center; text-align: center; cursor: pointer; padding: 24px;
+    transition: border-color .15s, background .15s;
+  }
+  #drop:hover, #drop:focus-visible, body.dragging #drop { border-color: var(--accent); background: rgba(10,132,255,.10); outline: none; }
+  #drop strong { display: block; font-size: 1.15rem; margin: 14px 0 2px; }
+  #drop span { color: var(--muted); }
+
+  /* wheel */
+  #wheel { position: relative; width: min(420px, 92vw); aspect-ratio: 1; display: none; }
+  body.has-file #wheel { display: block; }
+  body.has-file #drop { display: none; }
+  #wheel::before {   /* frosted disc behind the slices */
+    content: ""; position: absolute; inset: 1%; border-radius: 50%;
+    background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 0 0 1px var(--line);
+  }
+  #wheel svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .slice path { fill: var(--slice); stroke: var(--line); stroke-width: 1; transition: fill .12s; }
+  .slice text { fill: var(--text); font-size: 15px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+  .slice text.sub { fill: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .slice { cursor: pointer; outline: none; }
+  .slice:hover path, .slice:focus-visible path { fill: var(--accent); }
+  .slice:hover text, .slice:focus-visible text { fill: #fff; }
+  .slice.off { cursor: default; opacity: .35; }
+  .slice.off:hover path { fill: var(--slice); }
+  .slice.off:hover text { fill: var(--text); }
+  .slice.off:hover text.sub { fill: var(--muted); }
+  body.busy .slice, body.done .slice { opacity: .25; pointer-events: none; }
+
+  #hub {   /* the middle of the wheel */
+    position: absolute; left: 50%; top: 50%; width: 41%; height: 41%; transform: translate(-50%, -50%);
+    border-radius: 50%; background: rgba(20,18,32,.92); box-shadow: inset 0 0 0 1px var(--line);
+    display: grid; place-items: center; text-align: center; padding: 0 7%; overflow: hidden; cursor: pointer;
+  }
+  #hubText { position: relative; max-width: 100%; }
+  #hub .cap { font-size: .66rem; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
+  #hub .name { font-weight: 650; font-size: .92rem; line-height: 1.2; overflow-wrap: break-word; margin: 2px 0;
+               display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #hub .size { color: var(--muted); font-size: .82rem; }
+  #hub .big { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #hub input { width: 78%; font: inherit; font-weight: 600; font-size: 1.1rem; text-align: center; color: var(--text);
+               background: rgba(255,255,255,.08); border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+  #hub input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); display: none; }
+  body.busy #ring, body.done #ring { display: block; }
+  #ring circle { fill: none; stroke-width: 5; }
+  #ring .track { stroke: rgba(255,255,255,.08); }
+  #ring .fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .25s; }
+  body.done #ring .fill { stroke: #30d158; }
+
+  /* bottom pill */
+  #bar {
+    margin-top: 26px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
+    padding: 6px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px); box-shadow: inset 0 0 0 1px var(--line); max-width: min(640px, 100%);
+  }
+  #bar:empty { display: none; }
+  #status { padding: 6px 12px; color: var(--text); font-size: .9rem; }
+  #bar button {
+    font: inherit; font-weight: 600; font-size: .9rem; color: var(--text); background: rgba(255,255,255,.08); border: 0;
+    border-radius: 999px; padding: 8px 16px; cursor: pointer;
+  }
+  #bar button:hover, #bar button:focus-visible { background: rgba(255,255,255,.16); outline: none; }
+  #bar button.primary { background: var(--accent); color: #fff; }
+  #bar button.primary:hover { background: #3b9bff; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<h1>Media Shrinker</h1>
-<p class="warn">Everything runs inside this browser tab. Your file is never uploaded.
-  This version is much slower than the desktop app and can't open files over 2 GB.
-  For big files, use the desktop app.</p>
+<header>
+  <img src="icon.svg" alt="">
+  <div>
+    <h1>Crunchwheel</h1>
+    <p>Drop a video or audio file, pick a size on the wheel, send it.</p>
+  </div>
+</header>
+<p class="note">Runs inside this tab: your file is never uploaded. It's slower than the
+  desktop app and can't open files over 2 GB. <kbd>Esc</kbd> closes the wheel.</p>
 
-<div id="drop" tabindex="0">Drop a video or audio file here<br>(or click to choose one)</div>
-<input id="pick" type="file" accept="video/*,audio/*" hidden>
+<main>
+  <div id="drop" role="button" tabindex="0" aria-label="Choose a video or audio file">
+    <div>
+      <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)">
+        <path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+      </svg>
+      <strong>Drop a video or audio file</strong>
+      <span>or click to choose one</span>
+    </div>
+  </div>
+  <input id="pick" type="file" accept="video/*,audio/*" hidden>
 
-<div class="row" id="presets"></div>
-<div class="row">
-  <label for="mb">Custom size (MB):</label>
-  <input id="mb" type="number" min="0.1" step="any">
-  <button id="go">Shrink</button>
-</div>
-<progress id="bar" max="1" value="0"></progress>
-<p id="status"></p>
-<button id="save">Download</button>
+  <div id="wheel">
+    <svg viewBox="0 0 400 400" id="slices" aria-label="Pick a size"></svg>
+    <div id="hub">
+      <svg id="ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="track" cx="50" cy="50" r="46"/>
+        <circle class="fill" cx="50" cy="50" r="46" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      </svg>
+      <div id="hubText"></div>
+    </div>
+  </div>
+</main>
+
+<div id="bar" aria-live="polite"></div>
 
 <script type="module">
 import { FFmpeg } from "./vendor/ffmpeg/index.js";
 
-// ---- the size logic (same numbers as plan() in shrink.py) ----
+// ---- the size logic (same numbers as plan() in crunchwheel.py) ----
 const MB = 1_000_000, OVERHEAD = 0.96, MIN_VIDEO_KBPS = 100;
 function plan(duration, targetMb, hasVideo, height, hasAudio) {
   const total = targetMb * MB * 8 * OVERHEAD / duration / 1000;
@@ -62,37 +170,99 @@ const tooSmall = (d, kbps) =>
 // ---- page ----
 const $ = id => document.getElementById(id);
 const PRESETS = [["Discord", 10], ["Email", 25], ["Discord Nitro", 50], ["WhatsApp", 100]];
+const LIMIT_2GB = 2 * 1024 ** 3;
 let file = null, busy = false, ffmpeg = null, log = [];
-const say = t => $("status").textContent = t;
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const mbText = b => (b / MB).toFixed(b < 10 * MB ? 2 : 1) + " MB";
 
-for (const [name, mb] of PRESETS) {
-  const b = document.createElement("button");
-  b.textContent = `${name} ${mb} MB`;
-  b.onclick = () => start(mb);
-  $("presets").append(b);
+function setMode(mode) {   // idle | pick | busy | done
+  document.body.classList.toggle("has-file", mode !== "idle");
+  document.body.classList.toggle("busy", mode === "busy");
+  document.body.classList.toggle("done", mode === "done");
 }
-$("go").onclick = () => {
-  const mb = parseFloat($("mb").value);
-  mb > 0 ? start(mb) : say("Type a size in MB, like 8 or 15.");
+function hub(html) { $("hubText").innerHTML = html; }
+function bar(text, buttons = []) {
+  $("bar").innerHTML = text ? `<span id="status">${esc(text)}</span>` : "";
+  for (const [label, fn, primary] of buttons) {
+    const b = document.createElement("button");
+    b.textContent = label; b.onclick = fn; if (primary) b.className = "primary";
+    $("bar").append(b);
+  }
+}
+function progress(f) { $("ring").querySelector(".fill").style.strokeDashoffset = 1 - Math.max(0, Math.min(1, f)); }
+
+// draw the wheel: four presets + Custom, starting at the top
+const SLICES = [...PRESETS.map(([name, mb]) => ({ name, mb })), { name: "Custom", mb: null }];
+const C = 200, R = 196, r = 82;
+const pt = (rad, deg) => {
+  const a = (deg - 90) * Math.PI / 180;
+  return `${(C + rad * Math.cos(a)).toFixed(2)} ${(C + rad * Math.sin(a)).toFixed(2)}`;
 };
+SLICES.forEach((s, i) => {
+  const step = 360 / SLICES.length, a0 = i * step - step / 2, a1 = a0 + step, mid = (a0 + a1) / 2;
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.setAttribute("class", "slice"); g.setAttribute("tabindex", "0"); g.setAttribute("role", "button");
+  const [lx, ly] = pt((R + r) / 2 + 6, mid).split(" ");
+  g.innerHTML = `<path d="M ${pt(R, a0)} A ${R} ${R} 0 0 1 ${pt(R, a1)} L ${pt(r, a1)} A ${r} ${r} 0 0 0 ${pt(r, a0)} Z"/>
+    <text x="${lx}" y="${+ly - 4}">${s.name}</text>
+    <text class="sub" x="${lx}" y="${+ly + 14}">${s.mb ? s.mb + " MB" : "any size"}</text>`;
+  const go = () => !g.classList.contains("off") && (s.mb ? start(s.mb) : askCustom());
+  g.onclick = go;
+  g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  s.el = g;
+  $("slices").append(g);
+});
+
+// file in
 $("drop").onclick = () => $("pick").click();
-$("pick").onchange = e => choose(e.target.files[0]);
-$("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("over"); };
-$("drop").ondragleave = () => $("drop").classList.remove("over");
-$("drop").ondrop = e => { e.preventDefault(); $("drop").classList.remove("over"); choose(e.dataTransfer.files[0]); };
+$("drop").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("pick").click(); } };
+$("pick").onchange = e => { choose(e.target.files[0]); e.target.value = ""; };
+let depth = 0;   // drop anywhere on the page
+addEventListener("dragenter", e => { e.preventDefault(); if (!busy) document.body.classList.toggle("dragging", ++depth > 0); });
+addEventListener("dragleave", () => document.body.classList.toggle("dragging", --depth > 0));
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); depth = 0; document.body.classList.remove("dragging"); choose(e.dataTransfer.files[0]); });
+addEventListener("keydown", e => { if (e.key === "Escape" && !busy && file) reset(); });
+$("hub").onclick = () => { if (!busy && !$("hub").querySelector("input")) reset(); };
+
+function reset() {
+  file = null; setMode("idle"); bar(""); progress(0); $("drop").focus();
+}
 
 function choose(f) {
   if (!f || busy) return;
-  file = f;
-  $("drop").innerHTML = `${f.name}<br>${(f.size / MB).toFixed(1)} MB`;
-  $("save").style.display = "none";
-  say(f.size > 2 * 1024 ** 3 ? "This file is over 2 GB. The browser can't open it, so use the desktop app."
-                             : "Now pick a size.");
+  if (!/^(video|audio)\//.test(f.type) && !/\.(mp4|mov|mkv|avi|webm|m4v|wmv|flv|3gp|mts|m2ts|ts|mp3|m4a|wav|flac|aac|ogg|opus|wma|aiff?)$/i.test(f.name))
+    return bar("That doesn't look like a video or audio file.");
+  file = f; setMode("pick"); progress(0);
+  hub(`<div><div class="cap">Shrink to</div><div class="name">${esc(f.name)}</div><div class="size">${mbText(f.size)}</div></div>`);
+  let anyOn = false;
+  for (const s of SLICES) {
+    const off = s.mb !== null && f.size <= s.mb * MB;
+    s.el.classList.toggle("off", off);
+    s.el.setAttribute("tabindex", off ? "-1" : "0");
+    s.el.setAttribute("aria-label", s.mb ? `${s.name}, ${s.mb} MB${off ? ", already smaller" : ""}` : "Custom size");
+    s.el.querySelector(".sub").textContent = off ? "already under" : s.mb ? s.mb + " MB" : "any size";
+    anyOn ||= !off && s.mb !== null;
+  }
+  if (f.size > LIMIT_2GB) bar("This file is over 2 GB. The browser can't open it, so use the desktop app.", [["Choose another", reset]]);
+  else bar(anyOn ? "Pick a size. Click the middle to cancel." : "Already under every preset. Use Custom for a smaller size.");
+  SLICES.find(s => !s.el.classList.contains("off"))?.el.focus();
+}
+
+function askCustom() {
+  hub(`<form id="cf"><div class="cap">Size in MB</div><input id="cmb" type="number" min="0.1" step="any" inputmode="decimal" aria-label="Size in MB"></form>`);
+  bar("Type a size and press Enter.", [["Shrink", () => $("cf").requestSubmit(), true], ["Back", () => choose(file)]]);
+  $("cmb").focus();
+  $("cf").onsubmit = e => {
+    e.preventDefault();
+    const mb = parseFloat($("cmb").value);
+    mb > 0 ? start(mb) : bar("Type a size in MB, like 8 or 15.", [["Back", () => choose(file)]]);
+  };
 }
 
 async function loadFFmpeg() {
   if (ffmpeg) return;
-  say("Loading the encoder (about 32 MB, first time only)...");
+  hub(`<div><div class="cap">Loading</div><div class="size">encoder, about 32 MB, first time only</div></div>`);
   ffmpeg = new FFmpeg();
   ffmpeg.on("log", ({ message }) => log.push(message));
   await ffmpeg.load({
@@ -102,8 +272,12 @@ async function loadFFmpeg() {
 }
 
 async function run(args, lo, hi) {
-  const onProg = ({ progress }) => {
-    if (progress >= 0 && progress <= 1) $("bar").value = lo + (hi - lo) * progress;
+  const onProg = ({ progress: p }) => {
+    if (p >= 0 && p <= 1) {
+      const f = lo + (hi - lo) * p;
+      progress(f);
+      const pct = $("pct"); if (pct) pct.textContent = Math.round(f * 100) + "%";
+    }
   };
   ffmpeg.on("progress", onProg);
   log = [];
@@ -138,15 +312,11 @@ async function encode(src, out, s, duration) {
 }
 
 async function start(mb) {
-  if (busy) return;
-  if (!file) return say("Choose a file first.");
+  if (busy || !file) return;
   const limit = mb * MB;
-  if (file.size <= limit) return say(`Already small enough (${(file.size / MB).toFixed(1)} MB). Nothing to do.`);
-  if (file.size > 2 * 1024 ** 3) return say("This file is over 2 GB. The browser can't open it, so use the desktop app.");
-  busy = true;
-  document.querySelectorAll("button").forEach(b => b.disabled = true);
-  $("save").style.display = "none";
-  $("bar").value = 0;
+  if (file.size <= limit) return bar(`Already under ${mb} MB (${mbText(file.size)}). Nothing to do.`, [["Back", () => choose(file)]]);
+  if (file.size > LIMIT_2GB) return bar("This file is over 2 GB. The browser can't open it, so use the desktop app.", [["Choose another", reset]]);
+  busy = true; setMode("busy"); progress(0);
   const t0 = performance.now();
   let mounted = false;
   try {
@@ -158,37 +328,38 @@ async function start(mb) {
     const info = await probe(src);
     const s = plan(info.duration, mb, info.hasVideo, info.height, info.hasAudio);
     const out = info.hasVideo ? "out.mp4" : "out.m4a";
+    hub(`<div><div class="cap">To ${mb} MB</div><div class="big" id="pct">0%</div></div>`);
     let size;
     if (!info.hasVideo) {
-      say(`Encoding audio at ${s.audioKbps} kbps...`);
+      bar(`Encoding audio at ${s.audioKbps} kbps...`);
       if (await run(["-y", "-i", src, "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", `${s.audioKbps}k`, out], 0, 1))
         throw new Error("Encoding failed.");
       size = (await ffmpeg.readFile(out)).length;
     } else {
-      say(`Encoding: ${s.height}p, ${s.videoKbps} kbps video... (this tab must stay open)`);
+      bar(`Shrinking to ${s.height}p at ${s.videoKbps} kbps. Keep this tab open.`);
       size = await encode(src, out, s, info.duration);
       if (size > limit) {   // the one retry: aim lower by however much we overshot
         const retry = { ...s, videoKbps: Math.floor(s.videoKbps / (size / limit) * 0.95) };
-        say(`A bit over. Retrying at ${retry.videoKbps} kbps...`);
+        bar(`A bit over. Retrying at ${retry.videoKbps} kbps...`);
         size = await encode(src, out, retry, info.duration);
       }
     }
-    if (size > limit) throw new Error(`Couldn't get under ${mb} MB (best try was ${(size / MB).toFixed(1)} MB). Try a bigger target.`);
+    if (size > limit) throw new Error(`Couldn't get under ${mb} MB (best try was ${mbText(size)}). Try a bigger size.`);
     const data = await ffmpeg.readFile(out);
     await ffmpeg.deleteFile(out);
     const name = file.name.replace(/\.[^.]+$/, "") + `_${mb}MB.` + out.split(".")[1];
     const url = URL.createObjectURL(new Blob([data.buffer], { type: info.hasVideo ? "video/mp4" : "audio/mp4" }));
-    $("save").onclick = () => Object.assign(document.createElement("a"), { href: url, download: name }).click();
-    $("save").style.display = "inline-block";
-    $("bar").value = 1;
-    say(`Done in ${Math.round((performance.now() - t0) / 1000)}s. ${(file.size / MB).toFixed(1)} MB -> ` +
-        `${(size / MB).toFixed(2)} MB (target ${mb} MB). Click Download to save ${name}.`);
+    const save = () => Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    progress(1); setMode("done");
+    hub(`<div><div class="cap">Done</div><div class="big">${mbText(size)}</div><div class="size">was ${mbText(file.size)}</div></div>`);
+    bar(`Took ${Math.round((performance.now() - t0) / 1000)}s.`, [["Download", save, true], ["Shrink another", reset]]);
   } catch (e) {
-    say(e.message || String(e));
+    setMode("pick");
+    hub(`<div><div class="cap">Stopped</div><div class="name">${esc(file.name)}</div></div>`);
+    bar(e.message || String(e), [["Try another size", () => choose(file)], ["Choose another file", reset]]);
   } finally {
     if (mounted) await ffmpeg.unmount("/in").catch(() => {});
     busy = false;
-    document.querySelectorAll("button").forEach(b => b.disabled = false);
   }
 }
 </script>
