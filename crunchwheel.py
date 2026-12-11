@@ -376,7 +376,8 @@ def gui(start_file=None):
         elif info and mb < smallest_mb(info[0], info[1], info[3] and not st["mute"]):
             low = math.ceil(smallest_mb(info[0], info[1], info[3] and not st["mute"]) * 10) / 10
             why = f"Too small for {info[0] / 60:.1f} min of {'video' if info[1] else 'audio'}. Try at least {low:g} MB."
-        hint.config(text=why)
+        hint.config(text=why or ("⚠ Loss of quality: heavy compression (under 20% of the original) makes the "
+                                 "picture and sound noticeably worse." if pct < 20 else ""))
         go_btn.config(state="disabled" if why or st["busy"] else "normal")
         if st["mode"] == "pick":
             highlight(mb)

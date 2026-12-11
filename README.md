@@ -8,6 +8,12 @@ The wheel design is inspired by [Swivel](https://github.com/jonathanlotan/Swivel
 
 ## Desktop app (use this one)
 
+**Download for Windows:** https://github.com/ThatPandaBean/crunchwheel/releases/latest/download/Crunchwheel.exe (needs FFmpeg, see below).
+
+**Watch out for scams.** Only download Crunchwheel from this GitHub page (github.com/ThatPandaBean/crunchwheel). Copies on other sites, in videos or in messages can be fake or contain malware. The file is unsigned, so Windows may show a SmartScreen warning even for the real one. If you are unsure, skip the .exe and run `crunchwheel.py` from the source here, or use the browser version, which needs no download. Crunchwheel never asks for an account, payment or personal details.
+
+**Heavy compression costs quality.** Under about 20% of the original size, the app shows a quality warning. Shrinking a lot makes video blurry and audio muffled, and you can't get the lost detail back. Your original file is never changed.
+
 Double-click **Crunchwheel.exe** (or **Crunchwheel.bat**, which runs the Python source), then drop a file on the window (or click the box to choose one). Pick a size on the wheel or drag the slider, then click Shrink.
 You can also drop a file straight onto the Crunchwheel.bat icon. Click the middle of the wheel or press Esc to start over. Sizes your file is already under are greyed out, and the panel warns you if a size is too small to stay watchable. Reset puts the size, format and sound back to the defaults.
 

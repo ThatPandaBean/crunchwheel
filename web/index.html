@@ -29,7 +29,6 @@
   h1 { font-size: 1.75rem; line-height: 1.1; margin: 0 0 4px; letter-spacing: -.01em; }
   header p { margin: 0; color: var(--muted); }
   .note { width: min(640px, 100%); margin: 14px 0 0; color: var(--muted); font-size: .86rem; }
-  .note a { color: #6cb4ff; }
   kbd { font: 600 .8rem ui-monospace, Consolas, monospace; padding: 1px 6px; border: 1px solid var(--line);
         border-radius: 5px; background: rgba(255,255,255,.06); color: var(--text); }
 
@@ -142,7 +141,7 @@
   </div>
 </header>
 <p class="note">Runs inside this tab: your file is never uploaded. Files over 2 GB need the
-  desktop app (<a href="https://github.com/ThatPandaBean/crunchwheel/releases/latest/download/Crunchwheel.exe">download for Windows</a>, needs FFmpeg). <kbd>Esc</kbd> starts over.</p>
+  desktop app. <kbd>Esc</kbd> starts over.</p>
 
 <main>
   <div id="drop" role="button" tabindex="0" aria-label="Choose a video or audio file">
@@ -341,7 +340,7 @@ function updateTarget() {
   if (!(mb > 0)) why = "Type a size in MB, like 8 or 15.";
   else if (mb * MB >= file.size && !muted) why = `That's not smaller than the original (${mbText(file.size)}).`;
   else if (info && mb < smallestMb(info)) why = `Too small for ${(info.duration / 60).toFixed(1)} min of ${info.hasVideo ? "video" : "audio"}. Try at least ${Math.ceil(smallestMb(info) * 10) / 10} MB.`;
-  $("hint").textContent = why;
+  $("hint").textContent = why || (pct < 20 ? "⚠ Loss of quality: heavy compression (under 20% of the original) makes the picture and sound noticeably worse." : "");
   $("go").disabled = !!why || file.size > LIMIT_2GB;
 }
 $("size").oninput = () => { $("target").value = round1($("size").value / 100 * file.size / MB); updateTarget(); };
