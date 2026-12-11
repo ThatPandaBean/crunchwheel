@@ -45,8 +45,9 @@
   #drop strong { display: block; font-size: 1.15rem; margin: 14px 0 2px; }
   #drop span { color: var(--muted); }
   body.has-file #drop { display: none; }
-  #wheel, #panel { display: none; }
+  #wheel, #panel, #unit { display: none; }
   body.has-file #wheel, body.has-file #panel { display: block; }
+  body.has-file #unit { display: grid; }
 
   /* wheel */
   #wheel { position: relative; width: min(380px, 88vw); aspect-ratio: 1; }
@@ -58,6 +59,7 @@
   #wheel svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .slice path { fill: var(--slice); stroke: var(--line); stroke-width: 1; transition: fill .12s; }
   .slice text { fill: var(--text); font-size: 15px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+  .slice text.main { }
   .slice text.sub { fill: var(--muted); font-size: 12.5px; font-weight: 500; }
   .slice { cursor: pointer; outline: none; }
   .slice:hover path, .slice:focus-visible path { fill: rgba(10,132,255,.45); }
@@ -109,9 +111,11 @@
   #hint { color: #ffb4a8; font-size: .85rem; min-height: 1.3em; margin-top: 8px; }
 
   /* format switch */
-  #fmt { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
-  #fmt button { border-radius: 999px; padding: 9px 16px; }
-  #fmt button[aria-checked="true"] { background: rgba(10,132,255,.28); box-shadow: inset 0 0 0 1px var(--accent); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #fmt { margin-top: 6px; }
+  #unit { width: 240px; }
+  .seg button { border-radius: 999px; padding: 9px 16px; }
+  .seg button[aria-checked="true"] { background: rgba(10,132,255,.28); box-shadow: inset 0 0 0 1px var(--accent); }
 
   /* slider: round thumb with a glow, filled track up to the thumb */
   #size {
@@ -193,6 +197,10 @@
   </div>
   <input id="pick" type="file" accept="video/*,audio/*" hidden>
 
+  <div id="unit" class="seg" role="radiogroup" aria-label="Wheel sizes in">
+    <button type="button" role="radio" data-v="mb" aria-checked="true">MB</button>
+    <button type="button" role="radio" data-v="pct" aria-checked="false">% of original</button>
+  </div>
   <div id="wheel">
     <svg viewBox="0 0 400 400" id="slices" aria-label="Size presets"></svg>
     <div id="hub" title="Start over">
@@ -206,7 +214,7 @@
 
   <section id="panel" aria-label="Size settings">
     <span class="lbl" id="fmtLbl">File format</span>
-    <div id="fmt" role="radiogroup" aria-labelledby="fmtLbl">
+    <div id="fmt" class="seg" role="radiogroup" aria-labelledby="fmtLbl">
       <button type="button" role="radio" data-v="mp4" aria-checked="true">MP4</button>
       <button type="button" role="radio" data-v="webm" aria-checked="false">WebM</button>
     </div>
@@ -258,7 +266,7 @@ const tooSmall = (d, kbps) =>
 
 // ---- page state ----
 const $ = id => document.getElementById(id);
-const PRESETS = [["Discord", 20], ["Email", 25], ["Instagram", 25], ["WhatsApp", 100]];
+const PRESETS = { mb: [10, 25, 50, 100], pct: [25, 50, 75] };   // wheel slices: sizes in MB, or % of the original
 const LIMIT_2GB = 2 * 1024 ** 3;
 let file = null, info = null, busy = false, muted = false, ffmpeg = null, log = [];
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -281,30 +289,49 @@ function bar(text, buttons = []) {
 }
 function progress(f) { $("ring").querySelector(".fill").style.strokeDashoffset = 1 - Math.max(0, Math.min(1, f)); }
 
-// ---- the wheel: four presets + Custom ----
-const SLICES = [...PRESETS.map(([name, mb]) => ({ name, mb })), { name: "Custom", mb: null }];
+// ---- the wheel: presets (MB or %) + Custom ----
+let unit = "mb", SLICES = [];
 const C = 200, R = 196, r = 82;
 const pt = (rad, deg) => {
   const a = (deg - 90) * Math.PI / 180;
   return `${(C + rad * Math.cos(a)).toFixed(2)} ${(C + rad * Math.sin(a)).toFixed(2)}`;
 };
-SLICES.forEach((s, i) => {
-  const step = 360 / SLICES.length, a0 = i * step - step / 2, a1 = a0 + step, mid = (a0 + a1) / 2;
-  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-  g.setAttribute("class", "slice"); g.setAttribute("tabindex", "0"); g.setAttribute("role", "button");
-  const [lx, ly] = pt((R + r) / 2 + 6, mid).split(" ");
-  g.innerHTML = `<path d="M ${pt(R, a0)} A ${R} ${R} 0 0 1 ${pt(R, a1)} L ${pt(r, a1)} A ${r} ${r} 0 0 0 ${pt(r, a0)} Z"/>
-    <text x="${lx}" y="${+ly - 4}">${s.name}</text>
-    <text class="sub" x="${lx}" y="${+ly + 14}">${s.mb ? s.mb + " MB" : "any size"}</text>`;
-  const go = () => {
-    if (g.classList.contains("off") || busy) return;
-    if (s.mb) setTarget(s.mb); else { $("target").focus(); $("target").select(); }
-  };
-  g.onclick = go;
-  g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
-  s.el = g;
-  $("slices").append(g);
-});
+const sliceMb = s => unit === "mb" ? s.v : file.size * s.v / 100 / MB;
+function buildWheel() {
+  $("slices").innerHTML = "";
+  SLICES = [...PRESETS[unit].map(v => ({ v })), { v: null }];
+  SLICES.forEach((s, i) => {
+    const step = 360 / SLICES.length, a0 = i * step - step / 2, a1 = a0 + step, mid = (a0 + a1) / 2;
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("class", "slice"); g.setAttribute("tabindex", "0"); g.setAttribute("role", "button");
+    const [lx, ly] = pt((R + r) / 2 + 6, mid).split(" ");
+    g.innerHTML = `<path d="M ${pt(R, a0)} A ${R} ${R} 0 0 1 ${pt(R, a1)} L ${pt(r, a1)} A ${r} ${r} 0 0 0 ${pt(r, a0)} Z"/>
+      <text class="main" x="${lx}" y="${+ly - 4}"></text><text class="sub" x="${lx}" y="${+ly + 14}"></text>`;
+    const go = () => {
+      if (g.classList.contains("off") || busy) return;
+      if (s.v) setTarget(sliceMb(s)); else { $("target").focus(); $("target").select(); }
+    };
+    g.onclick = go;
+    g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+    s.el = g;
+    $("slices").append(g);
+  });
+  labelWheel();
+}
+// names, "already under" and the selected slice, for the current file and unit
+function labelWheel() {
+  for (const s of SLICES) {
+    const custom = s.v === null, off = !custom && unit === "mb" && !!file && file.size <= s.v * MB;
+    const main = custom ? "Custom" : unit === "mb" ? s.v + " MB" : s.v + "%";
+    const sub = custom ? "any size" : off ? "already under" : unit === "pct" && file ? "about " + mbText(sliceMb(s) * MB) : "";
+    s.el.classList.toggle("off", off);
+    s.el.setAttribute("tabindex", off ? "-1" : "0");
+    s.el.setAttribute("aria-label", off ? main + ", already smaller" : main);
+    s.el.querySelector(".main").textContent = main;
+    s.el.querySelector(".sub").textContent = sub;
+  }
+}
+buildWheel();
 
 // ---- file in ----
 $("drop").onclick = () => $("pick").click();
@@ -335,13 +362,7 @@ async function choose(f) {
   file = f; info = null; setMode("pick"); progress(0);
   hub(`<div><div class="cap">Shrink</div><div class="name">${esc(f.name)}</div><div class="size">${mbText(f.size)}</div></div>`);
   $("orig").textContent = mbText(f.size);
-  for (const s of SLICES) {
-    const off = s.mb !== null && f.size <= s.mb * MB;
-    s.el.classList.toggle("off", off);
-    s.el.setAttribute("tabindex", off ? "-1" : "0");
-    s.el.setAttribute("aria-label", s.mb ? `${s.name}, ${s.mb} MB${off ? ", already smaller" : ""}` : "Custom size");
-    s.el.querySelector(".sub").textContent = off ? "already under" : s.mb ? s.mb + " MB" : "any size";
-  }
+  labelWheel();
   resetControls();
   bar(f.size > LIMIT_2GB ? "This file is over 2 GB. The browser can't open it, so use the desktop app."
                          : "Pick a size on the wheel or the slider, then Shrink.", f.size > LIMIT_2GB ? [["Choose another", reset]] : []);
@@ -354,8 +375,8 @@ async function choose(f) {
 
 // ---- the panel: slider, target, format, mute, reset ----
 function defaultMb() {
-  const under = PRESETS.map(p => p[1]).filter(mb => mb * MB < file.size * 0.97);
-  return under.length ? under[0] : round1(file.size / MB / 2);
+  const under = PRESETS.mb.filter(mb => mb * MB < file.size * 0.97);
+  return unit === "mb" && under.length ? under[0] : round1(file.size / MB / 2);
 }
 function resetControls() {
   muted = false; $("fmt").value = "mp4";
@@ -373,7 +394,7 @@ function updateTarget() {
   const mb = targetMb(), pct = mb * MB / file.size * 100;
   $("size").style.setProperty("--p", Math.max(0, Math.min(100, isFinite(pct) ? pct : 0)) + "%");
   $("pct").textContent = isFinite(pct) ? (pct < 10 ? pct.toFixed(1) : Math.round(pct)) + "%" : "";
-  for (const s of SLICES) s.el.classList.toggle("sel", s.mb !== null && Math.abs(s.mb - mb) < 0.05);
+  for (const s of SLICES) s.el.classList.toggle("sel", s.v !== null && (unit === "mb" ? Math.abs(s.v - mb) < 0.05 : Math.abs(s.v - pct) < 0.5));
   let why = "";
   if (!(mb > 0)) why = "Type a size in MB, like 8 or 15.";
   else if (mb * MB >= file.size && !muted) why = `That's not smaller than the original (${mbText(file.size)}).`;
@@ -402,6 +423,12 @@ function showMute() {
     : ICON('<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>') + "Sound on";
 }
 showMute();
+$("unit").querySelectorAll("button").forEach(b => b.onclick = () => {
+  unit = b.dataset.v;
+  $("unit").querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", String(x === b)));
+  buildWheel();
+  if (file) updateTarget();
+});
 // the format switch acts like a <select>: .value, onchange
 {
   const seg = $("fmt"); let cur = "mp4";

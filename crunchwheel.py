@@ -6,7 +6,7 @@ Run with no arguments for the window, or:
 """
 import json, os, shutil, subprocess, sys, tempfile, threading, time
 
-PRESETS = [("Discord", 20), ("Email", 25), ("Instagram", 25), ("WhatsApp", 100)]
+PRESETS = {"mb": [10, 25, 50, 100], "pct": [25, 50, 75]}   # wheel slices: sizes in MB, or % of the original
 MB = 1_000_000          # decimal MB: under the limit whichever way an app counts
 OVERHEAD = 0.96         # keep 4% for the container and rate-control wobble
 MIN_VIDEO_KBPS = 100    # below this even 480p is mush
@@ -354,7 +354,7 @@ def gui(start_file=None):
                    fill=MUTED, font=("Segoe UI", 10))
 
     st = {"file": None, "info": None, "busy": False, "mode": "idle", "ring": None, "pct": None,
-          "mute": False, "fmt": "mp4"}
+          "mute": False, "fmt": "mp4", "unit": "mb"}
     F, FB, FS = ("Segoe UI", 10), ("Segoe UI Semibold", 10), ("Segoe UI", 9)
 
     def button(parent, text, fn, primary=False, bg=None):
@@ -485,8 +485,8 @@ def gui(start_file=None):
 
     def default_mb():
         size = os.path.getsize(st["file"])
-        under = [mb for _, mb in PRESETS if mb * MB < size * 0.97]
-        return under[0] if under else round(size / MB / 2, 1)
+        under = [mb for mb in PRESETS["mb"] if mb * MB < size * 0.97]
+        return under[0] if under and st["unit"] == "mb" else round(size / MB / 2, 1)
 
     def reset_controls():
         if st["busy"] or not st["file"]:
@@ -504,32 +504,50 @@ def gui(start_file=None):
         if on:
             on_target_typed()
 
+    def on_unit(v):
+        st["unit"] = v
+        if st["mode"] == "pick":
+            render()
+            file_hub()
+    unit_seg = Seg(cv, [("MB", "mb"), ("% of original", "pct")], on_unit, 250)
+    unit_id = cv.create_window(CX, 112, window=unit_seg, state="hidden")
+
     # ---------- the wheel (left) ----------
-    slices = [(n, mb) for n, mb in PRESETS] + [("Custom", None)]
+    def slice_list():
+        """(name, target in MB or None, small text) for each slice, for the current unit and file."""
+        size = os.path.getsize(st["file"]) if st["file"] else 0
+        if st["unit"] == "mb":
+            items = [(f"{v:g} MB", v, "already under" if size <= v * MB else "") for v in PRESETS["mb"]]
+        else:
+            items = [(f"{v}%", size * v / 100 / MB, f"about {size * v / 100 / MB:.1f} MB") for v in PRESETS["pct"]]
+        return items + [("Custom", None, "any size")]
+
+    def is_off(mb):
+        return st["unit"] == "mb" and mb is not None and os.path.getsize(st["file"]) <= mb * MB
 
     def pt(rad, deg):   # deg: 0 = top, clockwise
         a = math.radians(deg - 90)
         return CX + rad * math.cos(a), CY + rad * math.sin(a)
 
     def slice_fill(i, hover=False):
-        name, mb = slices[i]
-        size = os.path.getsize(st["file"]) if st["file"] else 0
+        name, mb, _ = slice_list()[i]
         if st["mode"] in ("busy", "done"):
             return _mix(OFF, BG, .3)
-        if mb is not None and size <= mb * MB:
+        if is_off(mb):
             return OFF
-        if mb is not None and abs(mb - target_mb()) < 0.05:
+        if mb is not None and abs(mb - target_mb()) < 0.06:
             return STRONG
         return _mix(SLICE, ACCENT, .45) if hover else SLICE
 
     def highlight(_mb=None):
-        for i in range(len(slices)):
+        for i in range(len(slice_list())):
             cv.itemconfigure(f"s{i}bg", fill=slice_fill(i))
 
     def render():
         cv.delete("dyn")
         mode, f = st["mode"], st["file"]
         cv.itemconfigure(panel_id, state="hidden" if mode == "idle" else "normal")
+        cv.itemconfigure(unit_id, state="hidden" if mode == "idle" else "normal")
         if mode == "idle":
             x0, y0, x1, y1 = 60, 140, W - 60, 500
             cv.create_rectangle(x0, y0, x1, y1, fill=HUB, outline=_mix(HUB, TEXT, .3), dash=(6, 4), tags=("dyn", "drop"))
@@ -542,9 +560,10 @@ def gui(start_file=None):
         size = os.path.getsize(f)
         dim = mode in ("busy", "done")
         cv.create_oval(CX - R - 6, CY - R - 6, CX + R + 6, CY + R + 6, fill=_mix(BG, HUB, .8), outline=LINE, tags="dyn")
-        step = 360 / len(slices)
-        for i, (name, mb) in enumerate(slices):
-            off = mb is not None and size <= mb * MB
+        items = slice_list()
+        step = 360 / len(items)
+        for i, (name, mb, note) in enumerate(items):
+            off = is_off(mb)
             tag = f"s{i}"
             # Tk arcs: degrees anticlockwise from 3 o'clock
             cv.create_arc(CX - R, CY - R, CX + R, CY + R, start=90 - (i * step + step / 2), extent=step,
@@ -552,8 +571,7 @@ def gui(start_file=None):
             lx, ly = pt((R + r) / 2 + 6, i * step)
             faint = _mix(TEXT, BG, .6) if dim or off else TEXT
             cv.create_text(lx, ly - 9, text=name, fill=faint, font=("Segoe UI Semibold", 11), tags=("dyn", tag))
-            sub = "already under" if off else f"{mb:g} MB" if mb else "any size"
-            cv.create_text(lx, ly + 10, text=sub, fill=_mix(MUTED, BG, .5) if dim or off else "#d6d2e4",
+            cv.create_text(lx, ly + 10, text=note, fill=_mix(MUTED, BG, .5) if dim or off else "#d6d2e4",
                            font=FS, tags=("dyn", tag))
             for ev in ("<Enter>", "<Leave>", "<Button-1>"):
                 cv.tag_unbind(tag, ev)
