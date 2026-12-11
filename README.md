@@ -12,9 +12,9 @@ Makes a video or audio file small enough to send. Drop a file, and a wheel opens
 
 **Watch out for scams.** Only download Crunchwheel from this GitHub page (github.com/ThatPandaBean/crunchwheel). Copies on other sites, in videos or in messages can be fake or contain malware. The file is unsigned, so Windows may show a SmartScreen warning even for the real one. If you are unsure, skip the .exe and run `crunchwheel.py` from the source here, or use the browser version, which needs no download. Crunchwheel never asks for an account, payment or personal details.
 
-**Heavy compression costs quality.** Under about 20% of the original size, the app shows a quality warning. Shrinking a lot makes video blurry and audio muffled, and you can't get the lost detail back. Your original file is never changed.
+**Heavy compression costs quality.** Under about 20% of the original size, the app shows a quality warning. Shrinking a lot makes video blurry and audio muffled, and you can't get the lost detail back.
 
-Double-click **Crunchwheel.exe** (or **Crunchwheel.bat**, which runs the Python source), then drop a file on the window (or click the box to choose one). Pick a size on the wheel or drag the slider, then click Shrink.
+Double-click **Crunchwheel.exe** from the download above. If you cloned this repo instead, double-click **Crunchwheel.bat**, which runs the Python source. Then drop a file on the window (or click the box to choose one). Pick a size on the wheel or drag the slider, then click Shrink.
 You can also drop a file straight onto the Crunchwheel.bat icon. Click the middle of the wheel or press Esc to start over. Sizes your file is already under are greyed out, and the panel warns you if a size is too small to stay watchable. Reset puts the size, format and sound back to the defaults.
 
 - **MP4** plays everywhere (audio-only files save as M4A). **WebM** can be a bit smaller, but some phones and apps can't play it.
