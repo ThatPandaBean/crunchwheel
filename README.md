@@ -6,9 +6,7 @@ Makes a video or audio file small enough to send. Drop a file, and a wheel opens
 
 ![Crunchwheel desktop app: a 38 MB video set to 10 MB on the size wheel](screenshot.png)
 
-![Crunchwheel in the browser: the same 38 MB video set to 10 MB](screenshot-web.png)
-
-The wheel design is inspired by [Swivel](https://github.com/jonathanlotan/Swivel), an open-source file converter for the Mac.
+<img src="screenshot-web.png" width="460" alt="Crunchwheel in the browser: the same 38 MB video set to 10 MB">
 
 ## Desktop app (use this one)
 
