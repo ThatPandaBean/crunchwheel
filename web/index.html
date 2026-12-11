@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Shrinker</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 620px; margin: 32px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  .warn { background: #fff4d6; border: 1px solid #e8c766; padding: 10px 12px; border-radius: 6px; font-size: .9rem; }
+  #drop { border: 2px dashed #999; border-radius: 8px; padding: 32px; text-align: center; cursor: pointer; margin: 16px 0; }
+  #drop.over { border-color: #2a6ce8; background: #eef4ff; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  button { font: inherit; padding: 8px 12px; border: 1px solid #888; border-radius: 6px; background: #f6f6f6; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=number] { font: inherit; width: 90px; padding: 6px; }
+  progress { width: 100%; height: 18px; }
+  #save { display: none; background: #2a6ce8; color: #fff; border-color: #2a6ce8; }
+</style>
+</head>
+<body>
+<h1>Media Shrinker</h1>
+<p class="warn">Everything runs inside this browser tab. Your file is never uploaded.
+  This version is much slower than the desktop app and can't open files over 2 GB.
+  For big files, use the desktop app.</p>
+
+<div id="drop" tabindex="0">Drop a video or audio file here<br>(or click to choose one)</div>
+<input id="pick" type="file" accept="video/*,audio/*" hidden>
+
+<div class="row" id="presets"></div>
+<div class="row">
+  <label for="mb">Custom size (MB):</label>
+  <input id="mb" type="number" min="0.1" step="any">
+  <button id="go">Shrink</button>
+</div>
+<progress id="bar" max="1" value="0"></progress>
+<p id="status"></p>
+<button id="save">Download</button>
+
+<script type="module">
+import { FFmpeg } from "./vendor/ffmpeg/index.js";
+
+// ---- the size logic (same numbers as plan() in shrink.py) ----
+const MB = 1_000_000, OVERHEAD = 0.96, MIN_VIDEO_KBPS = 100;
+function plan(duration, targetMb, hasVideo, height, hasAudio) {
+  const total = targetMb * MB * 8 * OVERHEAD / duration / 1000;
+  if (!hasVideo) {
+    const kbps = Math.min(192, Math.floor(total));
+    if (kbps < 32) throw new Error(tooSmall(duration, 32));
+    return { audioKbps: kbps };
+  }
+  const audio = !hasAudio ? 0 : total >= 1500 ? 128 : total >= 700 ? 96 : total >= 300 ? 64 : 48;
+  const video = Math.floor(total - audio);
+  if (video < MIN_VIDEO_KBPS) throw new Error(tooSmall(duration, MIN_VIDEO_KBPS + audio));
+  const cap = video >= 2500 ? 1080 : video >= 1200 ? 720 : 480;
+  return { videoKbps: video, audioKbps: audio, height: Math.min(cap, height) };
+}
+const tooSmall = (d, kbps) =>
+  `That target is too small for ${(d / 60).toFixed(1)} minutes of media. ` +
+  `It needs at least about ${Math.round(kbps * 1000 * d / 8 / OVERHEAD / MB)} MB to stay watchable.`;
+
+// ---- page ----
+const $ = id => document.getElementById(id);
+const PRESETS = [["Discord", 10], ["Email", 25], ["Discord Nitro", 50], ["WhatsApp", 100]];
+let file = null, busy = false, ffmpeg = null, log = [];
+const say = t => $("status").textContent = t;
+
+for (const [name, mb] of PRESETS) {
+  const b = document.createElement("button");
+  b.textContent = `${name} ${mb} MB`;
+  b.onclick = () => start(mb);
+  $("presets").append(b);
+}
+$("go").onclick = () => {
+  const mb = parseFloat($("mb").value);
+  mb > 0 ? start(mb) : say("Type a size in MB, like 8 or 15.");
+};
+$("drop").onclick = () => $("pick").click();
+$("pick").onchange = e => choose(e.target.files[0]);
+$("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = e => { e.preventDefault(); $("drop").classList.remove("over"); choose(e.dataTransfer.files[0]); };
+
+function choose(f) {
+  if (!f || busy) return;
+  file = f;
+  $("drop").innerHTML = `${f.name}<br>${(f.size / MB).toFixed(1)} MB`;
+  $("save").style.display = "none";
+  say(f.size > 2 * 1024 ** 3 ? "This file is over 2 GB. The browser can't open it, so use the desktop app."
+                             : "Now pick a size.");
+}
+
+async function loadFFmpeg() {
+  if (ffmpeg) return;
+  say("Loading the encoder (about 32 MB, first time only)...");
+  ffmpeg = new FFmpeg();
+  ffmpeg.on("log", ({ message }) => log.push(message));
+  await ffmpeg.load({
+    coreURL: new URL("vendor/core/ffmpeg-core.js", location.href).href,
+    wasmURL: new URL("vendor/core/ffmpeg-core.wasm", location.href).href,
+  });
+}
+
+async function run(args, lo, hi) {
+  const onProg = ({ progress }) => {
+    if (progress >= 0 && progress <= 1) $("bar").value = lo + (hi - lo) * progress;
+  };
+  ffmpeg.on("progress", onProg);
+  log = [];
+  const code = await ffmpeg.exec(args);
+  ffmpeg.off("progress", onProg);
+  return code;
+}
+
+async function probe(path) {
+  await run(["-hide_banner", "-i", path], 0, 0);   // "fails" (no output) but prints the info we need
+  const text = log.join("\n");
+  const d = text.match(/Duration: (\d+):(\d+):([\d.]+)/);
+  if (!d) throw new Error("Couldn't read this file. Is it a video or audio file?");
+  const duration = +d[1] * 3600 + +d[2] * 60 + +d[3];
+  const video = log.find(l => /Stream #.*Video:/.test(l) && !/attached pic/.test(l));
+  const dims = video && video.match(/\b(\d{2,5})x(\d{2,5})\b/);
+  return { duration, hasVideo: !!dims, height: dims ? Math.min(+dims[1], +dims[2]) : 0,
+           hasAudio: log.some(l => /Stream #.*Audio:/.test(l)) };
+}
+
+async function encode(src, out, s, duration) {
+  const h = s.height;
+  const scale = `scale=w='if(gte(iw,ih),-2,min(iw,${h}))':h='if(gte(iw,ih),min(ih,${h}),-2)'`;
+  const v = s.videoKbps;
+  const x264 = ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                "-b:v", `${v}k`, "-maxrate", `${Math.floor(v * 1.5)}k`, "-bufsize", `${v * 2}k`];
+  const common = ["-i", src, "-map", "0:v:0", "-map", "0:a:0?", "-vf", scale, "-sn", "-dn"];
+  const audio = s.audioKbps ? ["-c:a", "aac", "-b:a", `${s.audioKbps}k`] : ["-an"];
+  if (await run([...common, ...x264, "-pass", "1", "-an", "-f", "null", "/dev/null"], 0, 0.5)) throw new Error("Encoding failed (pass 1).");
+  if (await run(["-y", ...common, ...x264, "-pass", "2", ...audio, "-movflags", "+faststart", out], 0.5, 1)) throw new Error("Encoding failed (pass 2).");
+  return (await ffmpeg.readFile(out)).length;
+}
+
+async function start(mb) {
+  if (busy) return;
+  if (!file) return say("Choose a file first.");
+  const limit = mb * MB;
+  if (file.size <= limit) return say(`Already small enough (${(file.size / MB).toFixed(1)} MB). Nothing to do.`);
+  if (file.size > 2 * 1024 ** 3) return say("This file is over 2 GB. The browser can't open it, so use the desktop app.");
+  busy = true;
+  document.querySelectorAll("button").forEach(b => b.disabled = true);
+  $("save").style.display = "none";
+  $("bar").value = 0;
+  const t0 = performance.now();
+  let mounted = false;
+  try {
+    await loadFFmpeg();
+    await ffmpeg.createDir("/in").catch(() => {});
+    await ffmpeg.mount("WORKERFS", { files: [file] }, "/in");  // reads from disk, no full copy in memory
+    mounted = true;
+    const src = "/in/" + file.name;
+    const info = await probe(src);
+    const s = plan(info.duration, mb, info.hasVideo, info.height, info.hasAudio);
+    const out = info.hasVideo ? "out.mp4" : "out.m4a";
+    let size;
+    if (!info.hasVideo) {
+      say(`Encoding audio at ${s.audioKbps} kbps...`);
+      if (await run(["-y", "-i", src, "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", `${s.audioKbps}k`, out], 0, 1))
+        throw new Error("Encoding failed.");
+      size = (await ffmpeg.readFile(out)).length;
+    } else {
+      say(`Encoding: ${s.height}p, ${s.videoKbps} kbps video... (this tab must stay open)`);
+      size = await encode(src, out, s, info.duration);
+      if (size > limit) {   // the one retry: aim lower by however much we overshot
+        const retry = { ...s, videoKbps: Math.floor(s.videoKbps / (size / limit) * 0.95) };
+        say(`A bit over. Retrying at ${retry.videoKbps} kbps...`);
+        size = await encode(src, out, retry, info.duration);
+      }
+    }
+    if (size > limit) throw new Error(`Couldn't get under ${mb} MB (best try was ${(size / MB).toFixed(1)} MB). Try a bigger target.`);
+    const data = await ffmpeg.readFile(out);
+    await ffmpeg.deleteFile(out);
+    const name = file.name.replace(/\.[^.]+$/, "") + `_${mb}MB.` + out.split(".")[1];
+    const url = URL.createObjectURL(new Blob([data.buffer], { type: info.hasVideo ? "video/mp4" : "audio/mp4" }));
+    $("save").onclick = () => Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    $("save").style.display = "inline-block";
+    $("bar").value = 1;
+    say(`Done in ${Math.round((performance.now() - t0) / 1000)}s. ${(file.size / MB).toFixed(1)} MB -> ` +
+        `${(size / MB).toFixed(2)} MB (target ${mb} MB). Click Download to save ${name}.`);
+  } catch (e) {
+    say(e.message || String(e));
+  } finally {
+    if (mounted) await ffmpeg.unmount("/in").catch(() => {});
+    busy = false;
+    document.querySelectorAll("button").forEach(b => b.disabled = false);
+  }
+}
+</script>
+</body>
+</html>

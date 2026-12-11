@@ -1,0 +1,5 @@
+.claude/
+.vercel/
+.env*
+web/_test/
+__pycache__/
