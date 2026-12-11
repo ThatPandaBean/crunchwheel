@@ -231,10 +231,101 @@ def _mix(a, b, t):
     return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(pa, pb))
 
 
+def _widgets():
+    """Rounded buttons and a two-option switch, drawn on canvases (Tk's own buttons are square)."""
+    import tkinter as tk
+    import tkinter.font as tkfont
+
+    class Pill(tk.Canvas):
+        def __init__(self, parent, text, fn, primary=False, fill=FIELD, minw=0, h=34):
+            tk.Canvas.__init__(self, parent, bg=parent["bg"], highlightthickness=0, bd=0, cursor="hand2", takefocus=1)
+            self.fn, self.primary, self._fill, self._text, self._state = fn, primary, fill, text, "normal"
+            self._hot, self.minw, self.h = False, minw, h
+            self.font = tkfont.Font(family="Segoe UI Semibold", size=10)
+            self.bind("<Enter>", lambda e: self._set_hot(True))
+            self.bind("<Leave>", lambda e: self._set_hot(False))
+            self.bind("<ButtonRelease-1>", lambda e: self._click() if 0 <= e.x < self.winfo_width() and 0 <= e.y < self.h else None)
+            self.bind("<Return>", lambda e: self._click())
+            self.bind("<space>", lambda e: self._click())
+            self.draw()
+
+        def _set_hot(self, on):
+            self._hot = on and self._state == "normal"
+            self.draw()
+
+        def _click(self):
+            if self._state == "normal" and self.fn:
+                self.fn()
+
+        invoke = _click
+
+        def draw(self):
+            w = max(self.minw, self.font.measure(self._text) + 36)
+            tk.Canvas.configure(self, width=w, height=self.h)
+            self.delete("all")
+            off = self._state != "normal"
+            fill = STRONG if self.primary and self._fill == FIELD else self._fill
+            if self._hot:
+                fill = "#0057b8" if self.primary else _mix(fill, "#ffffff", .10)
+            if off:
+                fill = _mix(fill, self["bg"], .55)
+            hh = self.h - 2   # a true pill: two end caps and a bar between them
+            self.create_oval(1, 1, 1 + hh, 1 + hh, fill=fill, outline="")
+            self.create_oval(w - 1 - hh, 1, w - 1, 1 + hh, fill=fill, outline="")
+            self.create_rectangle(1 + hh / 2, 1, w - 1 - hh / 2, 1 + hh, fill=fill, outline="")
+            self.create_text(w / 2, self.h / 2, text=self._text, font=self.font,
+                             fill=_mix(TEXT, self["bg"], .55) if off else "white" if self.primary else TEXT)
+
+        def configure(self, cnf=None, **kw):
+            kw = {**(cnf or {}), **kw}
+            for key, attr in (("text", "_text"), ("bg", "_fill"), ("state", "_state")):
+                if key in kw:
+                    setattr(self, attr, kw.pop(key))
+            if kw:
+                tk.Canvas.configure(self, **kw)
+            self._hot = self._hot and self._state == "normal"
+            self.draw()
+
+        config = configure
+
+        def __getitem__(self, key):
+            return self._state if key == "state" else tk.Canvas.__getitem__(self, key)
+
+    class Seg(tk.Frame):
+        """Two (or more) side-by-side choices; the chosen one is filled."""
+        def __init__(self, parent, options, command, width):
+            tk.Frame.__init__(self, parent, bg=parent["bg"])
+            self.command, self.value, self.btns = command, options[0][1], {}
+            for label, value in options:
+                b = Pill(self, label, lambda v=value: self._pick(v), minw=width // len(options) - 4)
+                b.pack(side="left", padx=(0, 4))
+                self.btns[value] = b
+            self.select(self.value)
+
+        def _pick(self, v):
+            self.select(v)
+            self.command(v)
+
+        def select(self, v):
+            self.value = v
+            for k, b in self.btns.items():
+                b.config(bg=_mix(FIELD, ACCENT, .5) if k == v else FIELD)
+
+        def configure(self, cnf=None, **kw):
+            if "state" in kw:
+                for b in self.btns.values():
+                    b.config(state=kw["state"])
+
+        config = configure
+
+    return Pill, Seg
+
+
 def gui(start_file=None):
     import math
     import tkinter as tk
     from tkinter import filedialog
+    Pill, Seg = _widgets()
     W, H = 900, 580
     CX, CY, R, r = 250, 330, 185, 76          # the wheel, left side
     PX, PY, PW = 480, 120, 390                # the panel, right side
@@ -267,49 +358,44 @@ def gui(start_file=None):
     F, FB, FS = ("Segoe UI", 10), ("Segoe UI Semibold", 10), ("Segoe UI", 9)
 
     def button(parent, text, fn, primary=False, bg=None):
-        return tk.Button(parent, text=text, command=fn, relief="flat", bd=0, cursor="hand2", padx=14, pady=5,
-                         font=FB, fg="white" if primary else TEXT, bg=STRONG if primary else bg or FIELD,
-                         activebackground="#0057b8" if primary else LINE, activeforeground="white",
-                         disabledforeground=_mix(TEXT, PANEL, .55))
+        return Pill(parent, text, fn, primary, bg or FIELD)
 
     # ---------- the panel (right) ----------
     panel = tk.Frame(cv, bg=PANEL, padx=18, pady=14, highlightthickness=1, highlightbackground=LINE)
     panel_id = cv.create_window(PX, PY, window=panel, anchor="nw", width=PW)
     tk.Label(panel, text="File format", bg=PANEL, fg=MUTED, font=FS).pack(anchor="w")
-    fmt_var = tk.StringVar(value="MP4")
-    fmt_menu = tk.OptionMenu(panel, fmt_var, "MP4", "WebM", command=lambda v: set_fmt(v.lower()))
-    fmt_menu.config(bg=FIELD, fg=TEXT, activebackground=LINE, activeforeground=TEXT, relief="flat", bd=0,
-                    highlightthickness=0, font=F, anchor="w", padx=10, pady=4, indicatoron=True)
-    fmt_menu["menu"].config(bg=FIELD, fg=TEXT, activebackground=STRONG, activeforeground="white", font=F, bd=0)
-    fmt_menu.pack(fill="x", pady=(4, 2))
+    fmt_menu = Seg(panel, [("MP4", "mp4"), ("WebM", "webm")], lambda v: set_fmt(v), PW - 36)
+    fmt_menu.pack(anchor="w", pady=(6, 4))
     rec = tk.Label(panel, text="", bg=PANEL, fg="#c3b8ff", font=FS, anchor="w")
     rec.pack(fill="x")
 
     row = tk.Frame(panel, bg=PANEL); row.pack(fill="x", pady=(12, 0))
     tk.Label(row, text="Size", bg=PANEL, fg=MUTED, font=FS).pack(side="left")
-    pct_lbl = tk.Label(row, text="", bg=PANEL, fg=MUTED, font=FS); pct_lbl.pack(side="right")
+    pct_lbl = tk.Label(row, text="", bg=PANEL, fg=TEXT, font=("Segoe UI Semibold", 11)); pct_lbl.pack(side="right")
 
-    SW, SH = PW - 36, 30   # slider: drawn by hand so it matches the dark look
+    SW, SH = PW - 36, 34   # slider: drawn by hand so it matches the dark look
     slider = tk.Canvas(panel, width=SW, height=SH, bg=PANEL, highlightthickness=0, takefocus=1, cursor="hand2")
     slider.pack(fill="x", pady=(2, 4))
     sl = {"pct": 50.0}
 
     def draw_slider():
         slider.delete("all")
-        x = 10 + (SW - 20) * sl["pct"] / 100
-        slider.create_line(10, SH / 2, SW - 10, SH / 2, fill=LINE, width=4, capstyle="round")
-        slider.create_line(10, SH / 2, x, SH / 2, fill=ACCENT, width=4, capstyle="round")
-        slider.create_oval(x - 9, SH / 2 - 9, x + 9, SH / 2 + 9, fill="white", outline=ACCENT, width=2)
+        x, y = 12 + (SW - 24) * sl["pct"] / 100, SH / 2
+        slider.create_line(12, y, SW - 12, y, fill=_mix(PANEL, "#ffffff", .14), width=6, capstyle="round")
+        slider.create_line(12, y, x, y, fill=ACCENT, width=6, capstyle="round")
+        for rad, t in ((15, .16), (12, .30)):   # soft glow
+            slider.create_oval(x - rad, y - rad, x + rad, y + rad, fill=_mix(PANEL, ACCENT, t), outline="")
+        slider.create_oval(x - 9, y - 9, x + 9, y + 9, fill="white", outline="")
 
     def slide_to(px):
         if st["busy"] or not st["file"]:
             return
-        sl["pct"] = max(0.1, min(100, (px - 10) / (SW - 20) * 100))
+        sl["pct"] = max(0.1, min(100, (px - 12) / (SW - 24) * 100))
         set_entry(sl["pct"] / 100 * os.path.getsize(st["file"]) / MB)
     slider.bind("<Button-1>", lambda e: (slider.focus_set(), slide_to(e.x)))
     slider.bind("<B1-Motion>", lambda e: slide_to(e.x))
-    slider.bind("<Left>", lambda e: slide_to(10 + (SW - 20) * (sl["pct"] - 1) / 100))
-    slider.bind("<Right>", lambda e: slide_to(10 + (SW - 20) * (sl["pct"] + 1) / 100))
+    slider.bind("<Left>", lambda e: slide_to(12 + (SW - 24) * (sl["pct"] - 1) / 100))
+    slider.bind("<Right>", lambda e: slide_to(12 + (SW - 24) * (sl["pct"] + 1) / 100))
 
     row2 = tk.Frame(panel, bg=PANEL); row2.pack(fill="x")
     facts = tk.Frame(row2, bg=PANEL); facts.pack(side="left")
@@ -386,7 +472,7 @@ def gui(start_file=None):
 
     def set_fmt(fmt):
         st["fmt"] = fmt
-        fmt_var.set(fmt.upper() if fmt == "mp4" else "WebM")
+        fmt_menu.select(fmt)
         audio_only = st["info"] and not st["info"][1]
         rec.config(text="Often a bit smaller, but some phones and apps can't play WebM" if fmt == "webm"
                    else "✓ MP4 saves as M4A audio, which plays everywhere" if audio_only else "✓ MP4 plays everywhere")

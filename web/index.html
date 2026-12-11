@@ -94,28 +94,65 @@
   }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .lbl { color: var(--muted); font-size: .88rem; }
-  select, .num {
+  .num {
     font: inherit; color: var(--text); background: rgba(255,255,255,.07); border: 1px solid var(--line);
-    border-radius: 10px; padding: 7px 10px;
+    border-radius: 10px; padding: 4px 8px; width: 80px; text-align: right; font-weight: 650;
+    -moz-appearance: textfield; appearance: textfield;
   }
-  select { width: 100%; margin-top: 6px; }
-  select option { background: #1c1930; }
-  .rec { color: #c3b8ff; font-size: .82rem; margin-top: 6px; min-height: 1.2em; }
-  #size { width: 100%; margin: 10px 0 4px; accent-color: var(--accent); height: 22px; }
-  .num { width: 92px; text-align: right; font-weight: 650; padding: 4px 8px; }
-  .facts { display: grid; gap: 2px; font-size: .92rem; }
-  .facts b { font-weight: 650; }
+  .num::-webkit-outer-spin-button, .num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .num:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(10,132,255,.25); }
+  .rec { color: #c3b8ff; font-size: .82rem; margin-top: 8px; min-height: 1.2em; }
+  .head { align-items: baseline; margin-top: 16px; }
+  #pct { color: var(--text); font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .facts { display: grid; gap: 4px; font-size: .92rem; }
+  .facts .t { display: flex; align-items: center; gap: 6px; }
   #hint { color: #ffb4a8; font-size: .85rem; min-height: 1.3em; margin-top: 8px; }
+
+  /* format switch */
+  #fmt { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  #fmt button { border-radius: 999px; padding: 9px 16px; }
+  #fmt button[aria-checked="true"] { background: rgba(10,132,255,.28); box-shadow: inset 0 0 0 1px var(--accent); }
+
+  /* slider: round thumb with a glow, filled track up to the thumb */
+  #size {
+    --p: 50%; -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 6px 0 2px;
+    background: transparent; cursor: pointer; display: block;
+  }
+  #size:focus { outline: none; }
+  #size::-webkit-slider-runnable-track {
+    height: 6px; border-radius: 999px;
+    background: linear-gradient(to right, var(--accent) var(--p), rgba(255,255,255,.14) var(--p));
+  }
+  #size::-moz-range-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,.14); }
+  #size::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--accent); }
+  #size::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%;
+    background: #fff; border: 0; box-shadow: 0 0 0 5px rgba(10,132,255,.28), 0 2px 8px rgba(0,0,0,.5);
+    transition: box-shadow .12s, transform .12s;
+  }
+  #size::-moz-range-thumb {
+    width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 0;
+    box-shadow: 0 0 0 5px rgba(10,132,255,.28), 0 2px 8px rgba(0,0,0,.5);
+  }
+  #size:hover::-webkit-slider-thumb, #size:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 8px rgba(10,132,255,.32), 0 2px 8px rgba(0,0,0,.5); }
+  #size:active::-webkit-slider-thumb { transform: scale(1.08); }
+  #size:disabled { opacity: .4; cursor: default; }
+
+  /* buttons */
   button {
     font: inherit; font-weight: 600; font-size: .9rem; color: var(--text); background: rgba(255,255,255,.08);
-    border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer;
+    border: 0; border-radius: 999px; padding: 9px 18px; cursor: pointer; display: inline-flex; align-items: center;
+    justify-content: center; gap: 8px; transition: background .12s, transform .08s, box-shadow .12s;
   }
-  button:hover:not(:disabled), button:focus-visible { background: rgba(255,255,255,.16); outline: none; }
+  button svg { width: 16px; height: 16px; flex: none; }
+  button:hover:not(:disabled) { background: rgba(255,255,255,.16); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:active:not(:disabled) { transform: scale(.97); }
   button:disabled { opacity: .4; cursor: default; }
-  button.primary { background: var(--accent-strong); color: #fff; }
+  button.primary { background: var(--accent-strong); color: #fff; box-shadow: 0 4px 14px rgba(0,102,214,.4); }
   button.primary:hover:not(:disabled) { background: #0057b8; }
   button[aria-pressed="true"] { background: rgba(10,132,255,.25); box-shadow: inset 0 0 0 1px var(--accent); }
-  #go { min-width: 120px; }
+  #go { min-width: 130px; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
   body.busy #panel, body.done #panel { opacity: .5; pointer-events: none; }
 
@@ -168,28 +205,28 @@
   </div>
 
   <section id="panel" aria-label="Size settings">
-    <label class="lbl" for="fmt">File format</label>
-    <select id="fmt">
-      <option value="mp4">MP4</option>
-      <option value="webm">WebM</option>
-    </select>
+    <span class="lbl" id="fmtLbl">File format</span>
+    <div id="fmt" role="radiogroup" aria-labelledby="fmtLbl">
+      <button type="button" role="radio" data-v="mp4" aria-checked="true">MP4</button>
+      <button type="button" role="radio" data-v="webm" aria-checked="false">WebM</button>
+    </div>
     <div class="rec" id="rec"></div>
 
-    <div class="row" style="margin-top:12px">
+    <div class="row head">
       <label class="lbl" for="size">Size</label><span id="pct" class="lbl"></span>
     </div>
     <input id="size" type="range" min="1" max="100" step="0.1" value="50">
     <div class="row">
       <div class="facts">
         <div>Original size: <span id="orig"></span></div>
-        <div><b>Target size:</b> <input id="target" class="num" type="number" min="0.1" step="0.1" inputmode="decimal" aria-label="Target size in MB"> <b>MB</b></div>
+        <div class="t"><b>Target size</b> <input id="target" class="num" type="number" min="0.1" step="0.1" inputmode="decimal" aria-label="Target size in MB"> <b>MB</b></div>
       </div>
-      <button id="reset" type="button">↺ Reset</button>
+      <button id="reset" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset</button>
     </div>
     <div id="hint" role="status"></div>
     <hr>
     <div class="row">
-      <button id="mute" type="button" aria-pressed="false">🔊 Sound on</button>
+      <button id="mute" type="button" aria-pressed="false"></button>
       <button id="go" type="button" class="primary">Shrink</button>
     </div>
   </section>
@@ -322,7 +359,7 @@ function defaultMb() {
 }
 function resetControls() {
   muted = false; $("fmt").value = "mp4";
-  $("mute").setAttribute("aria-pressed", "false"); $("mute").textContent = "🔊 Sound on";
+  showMute();
   setTarget(defaultMb());
 }
 function setTarget(mb) {
@@ -334,6 +371,7 @@ function setTarget(mb) {
 function targetMb() { return parseFloat($("target").value); }
 function updateTarget() {
   const mb = targetMb(), pct = mb * MB / file.size * 100;
+  $("size").style.setProperty("--p", Math.max(0, Math.min(100, isFinite(pct) ? pct : 0)) + "%");
   $("pct").textContent = isFinite(pct) ? (pct < 10 ? pct.toFixed(1) : Math.round(pct)) + "%" : "";
   for (const s of SLICES) s.el.classList.toggle("sel", s.mb !== null && Math.abs(s.mb - mb) < 0.05);
   let why = "";
@@ -353,10 +391,26 @@ $("target").onkeydown = e => { if (e.key === "Enter" && !$("go").disabled) start
 $("reset").onclick = () => { resetControls(); bar("Pick a size on the wheel or the slider, then Shrink."); };
 $("mute").onclick = () => {
   muted = !muted;
-  $("mute").setAttribute("aria-pressed", String(muted));
-  $("mute").textContent = muted ? "🔇 Muted" : "🔊 Sound on";
+  showMute();
   updateTarget();
 };
+const ICON = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+function showMute() {
+  $("mute").setAttribute("aria-pressed", String(muted));
+  $("mute").innerHTML = muted
+    ? ICON('<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m23 9-6 6M17 9l6 6"/>') + "Muted"
+    : ICON('<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>') + "Sound on";
+}
+showMute();
+// the format switch acts like a <select>: .value, onchange
+{
+  const seg = $("fmt"); let cur = "mp4";
+  Object.defineProperty(seg, "value", {
+    get: () => cur,
+    set: v => { cur = v; seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === v))); },
+  });
+  seg.querySelectorAll("button").forEach(b => b.onclick = () => { seg.value = b.dataset.v; seg.dispatchEvent(new Event("change")); });
+}
 $("fmt").onchange = () => {
   const webm = $("fmt").value === "webm";
   $("rec").textContent = webm ? "Often a bit smaller, but some phones and apps can't play WebM"
