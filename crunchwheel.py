@@ -590,7 +590,11 @@ def gui(start_file=None):
 
 if __name__ == "__main__":
     if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
-        sys.exit("FFmpeg isn't installed or isn't on PATH. See README.md.")
+        msg = "FFmpeg isn't installed or isn't on PATH. See README.md."
+        if sys.stdout is None:   # windowed .exe has no console to print to
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, msg, "Crunchwheel", 0x10)
+        sys.exit(msg)
     if len(sys.argv) == 3:
         out, msg = shrink(sys.argv[1], float(sys.argv[2]),
                           lambda f: print(f"\r{f:5.0%}", end="", flush=True), print)

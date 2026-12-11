@@ -8,7 +8,7 @@ The wheel design is inspired by [Swivel](https://github.com/jonathanlotan/Swivel
 
 ## Desktop app (use this one)
 
-Double-click **Crunchwheel.bat**, then drop a file on the window (or click the box to choose one). Pick a size on the wheel or drag the slider, then click Shrink.
+Double-click **Crunchwheel.exe** (or **Crunchwheel.bat**, which runs the Python source), then drop a file on the window (or click the box to choose one). Pick a size on the wheel or drag the slider, then click Shrink.
 You can also drop a file straight onto the Crunchwheel.bat icon. Click the middle of the wheel or press Esc to start over. Sizes your file is already under are greyed out, and the panel warns you if a size is too small to stay watchable. Reset puts the size, format and sound back to the defaults.
 
 - **MP4** plays everywhere (audio-only files save as M4A). **WebM** can be a bit smaller, but some phones and apps can't play it.
@@ -40,7 +40,8 @@ then close and reopen PowerShell (or restart the PC) and try again. The browser 
 ## Files
 
 - `crunchwheel.py`: the desktop app and the size logic
-- `Crunchwheel.bat`: launches the desktop app
+- `Crunchwheel.bat`: launches the desktop app from source
+- `Crunchwheel.exe`: the same app as one file (not in git; rebuild with `pip install pyinstaller`, then `pyinstaller --onefile --windowed --name Crunchwheel --icon icon.png --add-data "icon.png;." crunchwheel.py`). It still needs FFmpeg installed.
 - `icon.png`: the desktop window icon (`web/icon.svg` is the same design)
 - `web/index.html`: the browser version (same size logic)
 - `web/vendor/mediabunny/`: Mediabunny 1.66 (MPL-2.0), the fast browser encoder
