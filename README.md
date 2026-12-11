@@ -1,14 +1,12 @@
 # Crunchwheel
 
-Makes a video or audio file small enough to send. Drop a file, and a wheel opens with sizes: Discord 10 MB, Email 25 MB, Discord Nitro 50 MB, WhatsApp 100 MB, or Custom. Next to it, a size slider shows the target as a % of the original, and you can type any target in MB. Pick MP4 or WebM, mute the sound if you don't need it, and click Shrink. You get a new copy at or under that size. Your original file is never changed.
+[**Download Crunchwheel.exe**](https://github.com/ThatPandaBean/crunchwheel/releases/latest/download/Crunchwheel.exe) for Windows (needs FFmpeg, and please read the scam warning below first). Or [use it in your browser](https://crunchwheel.vercel.app), no download needed.
 
-Try it in your browser: https://crunchwheel.vercel.app
+Makes a video or audio file small enough to send. Drop a file, and a wheel opens with sizes: Discord 10 MB, Email 25 MB, Discord Nitro 50 MB, WhatsApp 100 MB, or Custom. Next to it, a size slider shows the target as a % of the original, and you can type any target in MB. Pick MP4 or WebM, mute the sound if you don't need it, and click Shrink. You get a new copy at or under that size. Your original file is never changed.
 
 The wheel design is inspired by [Swivel](https://github.com/jonathanlotan/Swivel), an open-source file converter for the Mac.
 
 ## Desktop app (use this one)
-
-**Download for Windows:** https://github.com/ThatPandaBean/crunchwheel/releases/latest/download/Crunchwheel.exe (needs FFmpeg, see below).
 
 **Watch out for scams.** Only download Crunchwheel from this GitHub page (github.com/ThatPandaBean/crunchwheel). Copies on other sites, in videos or in messages can be fake or contain malware. The file is unsigned, so Windows may show a SmartScreen warning even for the real one. If you are unsure, skip the .exe and run `crunchwheel.py` from the source here, or use the browser version, which needs no download. Crunchwheel never asks for an account, payment or personal details.
 
