@@ -268,7 +268,7 @@ const tooSmall = (d, kbps) =>
 const $ = id => document.getElementById(id);
 const PRESETS = { mb: [10, 25, 50, 100], pct: [25, 50, 75] };   // wheel slices: sizes in MB, or % of the original
 const LIMIT_2GB = 2 * 1024 ** 3;
-let file = null, info = null, busy = false, muted = false, ffmpeg = null, log = [];
+let file = null, info = null, busy = false, muted = false;
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mbText = b => (b / MB).toFixed(b < 10 * MB ? 2 : 1) + " MB";
 const round1 = x => Math.round(x * 10) / 10;
@@ -445,7 +445,7 @@ $("fmt").onchange = () => {
 };
 $("go").onclick = () => start();
 
-// ---- engines: the browser's own (usually hardware) encoder first, ffmpeg.wasm as the fallback ----
+// ---- engine: the browser's own (usually hardware) encoder, through Mediabunny ----
 let mb = null;
 const mediabunny = async () => mb ??= await import("./vendor/mediabunny/mediabunny.min.mjs");
 
@@ -459,9 +459,7 @@ async function inspect(f) {
     if (!(duration > 0)) throw new Error("no duration");
     return { duration, hasVideo: !!vt, w, h, height: Math.min(w, h), hasAudio: !!at };
   } catch {
-    if (f.size > LIMIT_2GB) throw new Error("too big");
-    await loadFFmpeg();
-    return withMount(f, src => probe(src));
+    throw new Error("Your browser can't read this file. The desktop app can.");
   }
 }
 
@@ -506,61 +504,6 @@ async function fastEncodeOrThrow(f, s, webm) {
   return new Uint8Array(output.target.buffer);
 }
 
-async function loadFFmpeg() {
-  if (ffmpeg) return;
-  hub(`<div><div class="cap">Loading</div><div class="size">backup encoder, about 32 MB</div></div>`);
-  const { FFmpeg } = await import("./vendor/ffmpeg/index.js");
-  ffmpeg = new FFmpeg();
-  ffmpeg.on("log", ({ message }) => log.push(message));
-  await ffmpeg.load({
-    coreURL: new URL("vendor/core/ffmpeg-core.js", location.href).href,
-    wasmURL: new URL("vendor/core/ffmpeg-core.wasm", location.href).href,
-  });
-}
-async function withMount(f, fn) {
-  await ffmpeg.createDir("/in").catch(() => {});
-  await ffmpeg.mount("WORKERFS", { files: [f] }, "/in");   // reads from disk, no full copy in memory
-  try { return await fn("/in/" + f.name); } finally { await ffmpeg.unmount("/in").catch(() => {}); }
-}
-async function run(args, lo, hi) {
-  const onProg = ({ progress: p }) => { if (p >= 0 && p <= 1) setProgress(lo + (hi - lo) * p); };
-  ffmpeg.on("progress", onProg);
-  log = [];
-  const code = await ffmpeg.exec(args);
-  ffmpeg.off("progress", onProg);
-  return code;
-}
-async function probe(path) {
-  await run(["-hide_banner", "-i", path], 0, 0);   // "fails" (no output) but prints the info we need
-  const text = log.join("\n");
-  const d = text.match(/Duration: (\d+):(\d+):([\d.]+)/);
-  if (!d) throw new Error("Couldn't read this file. Is it a video or audio file?");
-  const duration = +d[1] * 3600 + +d[2] * 60 + +d[3];
-  const video = log.find(l => /Stream #.*Video:/.test(l) && !/attached pic/.test(l));
-  const dims = video && video.match(/\b(\d{2,5})x(\d{2,5})\b/);
-  return { duration, hasVideo: !!dims, w: dims ? +dims[1] : 0, h: dims ? +dims[2] : 0,
-           height: dims ? Math.min(+dims[1], +dims[2]) : 0, hasAudio: log.some(l => /Stream #.*Audio:/.test(l)) };
-}
-// Accurate two-pass encode with ffmpeg.wasm (slow, but reads more formats).
-async function slowEncode(src, s, webm, out) {
-  if (!info.hasVideo) {
-    if (await run(["-y", "-i", src, "-map", "0:a:0", "-vn", "-c:a", webm ? "libopus" : "aac", "-b:a", `${s.audioKbps}k`, out], 0, 1))
-      throw new Error("Encoding failed.");
-    return (await ffmpeg.readFile(out)).length;
-  }
-  const h = s.height, v = s.videoKbps;
-  const scale = `scale=w='if(gte(iw,ih),-2,min(iw,${h}))':h='if(gte(iw,ih),min(ih,${h}),-2)'`;
-  const codec = webm ? ["-c:v", "libvpx-vp9", "-deadline", "good", "-cpu-used", "5", "-row-mt", "1"]
-                     : ["-c:v", "libx264", "-preset", "veryfast", "-x264-params", "mbtree=0"];   // mbtree's stats file breaks in ffmpeg.wasm
-  const two = [...codec, "-pix_fmt", "yuv420p", "-b:v", `${v}k`, "-maxrate", `${Math.floor(v * 1.5)}k`, "-bufsize", `${v * 2}k`];
-  const common = ["-i", src, "-map", "0:v:0", "-vf", scale, "-sn", "-dn"];
-  const audio = s.audioKbps ? ["-map", "0:a:0?", "-c:a", webm ? "libopus" : "aac", "-b:a", `${s.audioKbps}k`] : ["-an"];
-  if (await run([...common, ...two, "-pass", "1", "-an", "-f", "null", "/dev/null"], 0, 0.5)) throw new Error("Encoding failed (pass 1).");
-  if (await run(["-y", ...common, ...two, "-pass", "2", ...audio, ...(webm ? [] : ["-movflags", "+faststart"]), out], 0.5, 1))
-    throw new Error("Encoding failed (pass 2).");
-  return (await ffmpeg.readFile(out)).length;
-}
-
 function setProgress(f) {
   progress(f);
   const el = $("pctBig"); if (el) el.textContent = Math.round(Math.max(0, Math.min(1, f)) * 100) + "%";
@@ -578,32 +521,19 @@ async function start() {
     if (muted || !info.hasAudio) s.audioKbps = 0;
     const showRing = () => hub(`<div><div class="cap">To ${target} MB</div><div class="big" id="pctBig">0%</div></div>`);
     showRing();
-    let data = null, how = "";
-    // 1) fast path, with the one retry a bit lower if it lands over
+    let data = null;
+    // a few retries, each a bit lower, if it lands over
     bar(info.hasVideo ? `Shrinking to ${s.height}p at ${s.videoKbps} kbps with your browser's encoder...` : `Encoding audio at ${s.audioKbps} kbps...`);
     data = await fastEncode(f, s, webm);
-    if (data && data.length > limit && info.hasVideo) {
-      const retry = { ...s, videoKbps: Math.floor(s.videoKbps / (data.length / limit) * 0.95) };
-      bar(`A bit over. Retrying at ${retry.videoKbps} kbps...`); setProgress(0);
-      data = await fastEncode(f, retry, webm);
+    const key = info.hasVideo ? "videoKbps" : "audioKbps", cur = { ...s };
+    for (let i = 0; i < 3 && data && data.length > limit; i++) {
+      cur[key] = Math.floor(cur[key] / (data.length / limit) * 0.95);
+      bar(`A bit over. Retrying at ${cur[key]} kbps...`); setProgress(0);
+      data = await fastEncode(f, cur, webm);
     }
-    if (data && data.length <= limit) how = "browser encoder";
-    else {   // 2) slow, accurate fallback
-      if (f.size > LIMIT_2GB) throw new Error("Your browser couldn't shrink this file, and it's over 2 GB for the backup encoder. Use the desktop app.");
-      if (webm && info.hasVideo)   // VP9 in ffmpeg.wasm is far too slow (and its two-pass crashes)
-        throw Object.assign(new Error("Your browser can't make a WebM from this file. MP4 works, or use the desktop app."), { offerMp4: true });
-      await loadFFmpeg(); showRing(); setProgress(0);
-      bar("Using the backup encoder (slower, two-pass). Keep this tab open.");
-      const out = webm ? "out.webm" : info.hasVideo ? "out.mp4" : "out.m4a";
-      let size = await withMount(f, src => slowEncode(src, s, webm, out));
-      if (size > limit && info.hasVideo) {
-        const retry = { ...s, videoKbps: Math.floor(s.videoKbps / (size / limit) * 0.95) };
-        bar(`A bit over. Retrying at ${retry.videoKbps} kbps...`);
-        size = await withMount(f, src => slowEncode(src, retry, webm, out));
-      }
-      data = await ffmpeg.readFile(out); await ffmpeg.deleteFile(out);
-      how = "backup encoder";
-    }
+    if (!data) throw Object.assign(new Error(!webm && !info.hasVideo
+      ? "Your browser can't make an M4A this small. Try WebM, a bigger size, or the desktop app."
+      : "Your browser can't shrink this file. The desktop app can."), { offerMp4: webm && info.hasVideo });
     if (data.length > limit) throw new Error(`Couldn't get under ${target} MB (best try was ${mbText(data.length)}). Try a bigger size.`);
     const ext = webm ? "webm" : info.hasVideo ? "mp4" : "m4a";
     const type = webm ? (info.hasVideo ? "video/webm" : "audio/webm") : info.hasVideo ? "video/mp4" : "audio/mp4";
@@ -612,7 +542,7 @@ async function start() {
     const save = () => Object.assign(document.createElement("a"), { href: url, download: name }).click();
     progress(1); setMode("done");
     hub(`<div><div class="cap">Done</div><div class="big">${mbText(data.length)}</div><div class="size">was ${mbText(f.size)}</div></div>`);
-    bar(`Took ${Math.round((performance.now() - t0) / 1000)}s (${how}).`,
+    bar(`Took ${Math.round((performance.now() - t0) / 1000)}s (browser encoder).`,
         [["Download", save, true], ["Try another size", () => backToPick(f)], ["New file", reset]]);
   } catch (e) {
     setMode("pick");
