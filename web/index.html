@@ -169,6 +169,9 @@
   }
   #bar:empty { display: none; }
   #status { padding: 6px 12px; font-size: .9rem; text-align: center; }
+  /* with buttons: a card with the message on its own line, not a tall pill */
+  #bar:has(button) { border-radius: 18px; padding: 12px; gap: 8px; }
+  #bar:has(button) #status { flex-basis: 100%; padding: 2px 8px 6px; line-height: 1.5; text-wrap: balance; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>

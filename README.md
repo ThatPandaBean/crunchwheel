@@ -31,7 +31,14 @@ Command line works too: `python crunchwheel.py "C:\path\video.mov" 10`
 ## Browser version
 
 Use https://crunchwheel.vercel.app, or run it on your own PC by double-clicking **Start-Web.bat** (it opens http://localhost:8790; close the black window to stop it).
-Everything runs in the browser tab. Nothing is uploaded, and that is checkable: open your browser's Network tab while it runs and you will see no request carrying your file. (When I tested Adobe Express's free video compressor on 11 Dec 2026, it uploaded the whole file to Adobe's cloud storage the moment I picked it, before any compression. Crunchwheel does not do that.) It uses your browser's built-in video encoder (through [Mediabunny](https://mediabunny.dev)), which is usually hardware-accelerated and fast. It can't open files over 2 GB or some formats (like AVI); use the desktop app for those. Results come out as a Download button instead of being saved next to the original.
+
+Everything runs in the browser tab. Nothing is uploaded, and that is checkable: open your browser's Network tab while it runs and you will see no request carrying your file.
+
+When I tested Adobe Express's free video compressor on 11 Dec 2026, it uploaded the whole file to Adobe's cloud storage the moment I picked it, before any compression. Crunchwheel does not do that.
+
+It uses your browser's built-in video encoder (through [Mediabunny](https://mediabunny.dev)), which is usually hardware-accelerated and fast.
+
+Use the desktop app for files over 2 GB, formats the browser can't read (like AVI), or very small audio files. In the browser, results come out as a Download button instead of being saved next to the original.
 
 The local launcher is needed because browsers block JavaScript modules on a double-clicked `file://` page.
 
