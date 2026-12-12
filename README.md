@@ -38,9 +38,18 @@ When I tested Adobe Express's free video compressor on 11 Dec 2026, it uploaded 
 
 It uses your browser's built-in video encoder (through [Mediabunny](https://mediabunny.dev)), which is usually hardware-accelerated and fast.
 
-Use the desktop app for files over 2 GB, formats the browser can't read (like AVI), or very small audio files. In the browser, results come out as a Download button instead of being saved next to the original.
+In the browser, results come out as a Download button instead of being saved next to the original.
 
 The local launcher is needed because browsers block JavaScript modules on a double-clicked `file://` page.
+
+## What it can't do
+
+- Only video and audio. No images, PDFs or other documents.
+- It saves only MP4, M4A (audio) or WebM.
+- It can't always reach a small size. Very detailed or grainy video may need a bigger one.
+- It can't give back quality lost by shrinking.
+- The browser version also can't open files over 2 GB or some formats (AVI and WMV among them), and some browsers can't make very small M4A audio (try WebM).
+- The desktop app needs FFmpeg installed and runs on Windows.
 
 ## If FFmpeg isn't found
 

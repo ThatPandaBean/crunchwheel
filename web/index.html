@@ -173,6 +173,10 @@
   #bar:has(button) { border-radius: 18px; padding: 12px; gap: 8px; }
   #bar:has(button) #status { flex-basis: 100%; padding: 2px 8px 6px; line-height: 1.5; text-wrap: balance; }
 
+  #limits { width: min(640px, 100%); margin-top: 20px; color: var(--muted); font-size: .85rem; line-height: 1.6; }
+  #limits summary { cursor: pointer; text-align: center; }
+  #limits ul { padding-left: 20px; }
+
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -244,6 +248,20 @@
 </main>
 
 <div id="bar" aria-live="polite"></div>
+
+<details id="limits">
+  <summary>What it can't do</summary>
+  <ul>
+    <li>Only video and audio. No images, PDFs or other documents.</li>
+    <li>Saves only MP4, M4A or WebM.</li>
+    <li>Some formats won't open here, such as AVI and WMV.</li>
+    <li>Nothing over 2 GB.</li>
+    <li>Some browsers can't make very small M4A audio. Try WebM.</li>
+    <li>It can't always reach a small size. Very detailed or grainy video may need a bigger one.</li>
+    <li>It can't give back quality lost by shrinking.</li>
+  </ul>
+  <p>The desktop app handles more formats and bigger files.</p>
+</details>
 
 <script type="module">
 // ---- the size logic (same numbers as plan() in crunchwheel.py) ----
