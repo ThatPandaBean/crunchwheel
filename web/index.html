@@ -173,9 +173,14 @@
   #bar:has(button) { border-radius: 18px; padding: 12px; gap: 8px; }
   #bar:has(button) #status { flex-basis: 100%; padding: 2px 8px 6px; line-height: 1.5; text-wrap: balance; }
 
-  #limits { width: min(640px, 100%); margin-top: 20px; color: var(--muted); font-size: .85rem; line-height: 1.6; }
-  #limits summary { cursor: pointer; text-align: center; }
-  #limits ul { padding-left: 20px; }
+  #limits { width: min(640px, 100%); margin-top: 20px; border-radius: 18px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); font-size: .875rem; line-height: 1.5; }
+  #limits summary { cursor: pointer; padding: 12px 18px; text-align: center; font-weight: 600; border-radius: 18px; }
+  #limits .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 28px; padding: 14px 20px 16px; border-top: 1px solid var(--line); }
+  #limits h2 { margin: 0 0 6px; font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  #limits ul { margin: 0; padding-left: 16px; }
+  #limits li { margin-bottom: 6px; }
+  #limits li::marker { color: var(--accent); }
+  #limits p { margin: 0; padding: 12px 20px; border-top: 1px solid var(--line); color: var(--muted); text-align: center; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -251,16 +256,26 @@
 
 <details id="limits">
   <summary>What it can't do</summary>
-  <ul>
-    <li>Only video and audio. No images, PDFs or other documents.</li>
-    <li>Saves only MP4, M4A or WebM.</li>
-    <li>Some formats won't open here, such as AVI and WMV.</li>
-    <li>Nothing over 2 GB.</li>
-    <li>Some browsers can't make very small M4A audio. Try WebM.</li>
-    <li>It can't always reach a small size. Very detailed or grainy video may need a bigger one.</li>
-    <li>It can't give back quality lost by shrinking.</li>
-  </ul>
-  <p>The desktop app handles more formats and bigger files.</p>
+  <div class="cols">
+    <section>
+      <h2>Files</h2>
+      <ul>
+        <li>Video and audio only. No images or documents.</li>
+        <li>Nothing over 2 GB.</li>
+        <li>Some formats won't open, such as AVI and WMV.</li>
+        <li>Saves only MP4, M4A or WebM.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Results</h2>
+      <ul>
+        <li>Grainy or detailed video may not reach a small size.</li>
+        <li>Some browsers can't make very small M4A. Try WebM.</li>
+        <li>Quality lost by shrinking can't be restored.</li>
+      </ul>
+    </section>
+  </div>
+  <p>For more formats and bigger files, use the desktop app.</p>
 </details>
 
 <script type="module">
