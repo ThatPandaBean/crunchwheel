@@ -94,8 +94,22 @@ def run_ffmpeg(args, duration, on_progress, lo, hi):
         raise RuntimeError("FFmpeg failed: " + "".join(err[-5:]).strip())
 
 
+def downloads_dir():
+    path = os.path.join(os.path.expanduser("~"), "Downloads")
+    if os.name == "nt":
+        import winreg   # Windows lets people move Downloads; this is where it really is
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+                path = os.path.expandvars(winreg.QueryValueEx(k, "{374DE290-123F-4565-9164-39C4925E467B}")[0])
+        except OSError:
+            pass
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
 def output_path(src, target_mb, ext, tag=""):
-    base, _ = os.path.splitext(src)
+    base = os.path.join(downloads_dir(), os.path.splitext(os.path.basename(src))[0])
     out, n = f"{base}_{target_mb:g}MB{tag}{ext}", 2
     while os.path.exists(out) or os.path.abspath(out) == os.path.abspath(src):
         out, n = f"{base}_{target_mb:g}MB{tag} ({n}){ext}", n + 1   # never overwrite anything

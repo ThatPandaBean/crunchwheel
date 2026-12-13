@@ -20,7 +20,7 @@ You can also drop a file straight onto the Crunchwheel.bat icon. Click the middl
 - **MP4** plays everywhere (audio-only files save as M4A). **WebM** can be a bit smaller, but some phones and apps can't play it.
 - **Mute** drops the sound, which leaves more room for a sharper picture at the same size. Muted files get `_muted` in the name.
 
-The smaller copy is saved next to the original, named like `video_10MB.mp4` (audio becomes `song_10MB.m4a`). If that name is taken it adds `(2)` instead of overwriting. "Show in folder" opens it in File Explorer.
+The smaller copy is saved in your Downloads folder, named like `video_10MB.mp4` (audio becomes `song_10MB.m4a`). If that name is taken it adds `(2)` instead of overwriting. "Show in folder" opens it in File Explorer.
 
 How it works: it reads the length of the file, works out the bitrate that fits the size, and shrinks the picture (1080p, 720p, 480p) when the bitrate gets low. It tries your GPU first for speed, checks the size, and falls back to a two-pass CPU encode if the GPU copy came out too big. If that is still over, it retries once a bit lower. If the target is impossible (like 1 MB for a 2-minute video), it says so.
 
@@ -38,7 +38,7 @@ When I tested Adobe Express's free video compressor on 11 Dec 2026, it uploaded 
 
 It uses your browser's built-in video encoder (through [Mediabunny](https://mediabunny.dev)), which is usually hardware-accelerated and fast.
 
-In the browser, results come out as a Download button instead of being saved next to the original.
+In the browser, results come out as a Download button instead of being saved straight to Downloads.
 
 The local launcher is needed because browsers block JavaScript modules on a double-clicked `file://` page.
 
