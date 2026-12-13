@@ -238,13 +238,14 @@ def _mix(a, b, t):
     return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(pa, pb))
 
 
-def _widgets():
+def _widgets(z=1):
     """Rounded buttons and a two-option switch, drawn on canvases (Tk's own buttons are square)."""
     import tkinter as tk
     import tkinter.font as tkfont
 
     class Pill(tk.Canvas):
         def __init__(self, parent, text, fn, primary=False, fill=FIELD, minw=0, h=34):
+            minw, h = round(minw * z), round(h * z)
             tk.Canvas.__init__(self, parent, bg=parent["bg"], highlightthickness=0, bd=0, cursor="hand2", takefocus=1)
             self.fn, self.primary, self._fill, self._text, self._state = fn, primary, fill, text, "normal"
             self._hot, self.minw, self.h = False, minw, h
@@ -267,7 +268,7 @@ def _widgets():
         invoke = _click
 
         def draw(self):
-            w = max(self.minw, self.font.measure(self._text) + 36)
+            w = max(self.minw, self.font.measure(self._text) + round(36 * z))
             tk.Canvas.configure(self, width=w, height=self.h)
             self.delete("all")
             off = self._state != "normal"
@@ -305,7 +306,7 @@ def _widgets():
             self.command, self.value, self.btns = command, options[0][1], {}
             for label, value in options:
                 b = Pill(self, label, lambda v=value: self._pick(v), minw=width // len(options) - 4)
-                b.pack(side="left", padx=(0, 4))
+                b.pack(side="left", padx=(0, round(4 * z)))
                 self.btns[value] = b
             self.select(self.value)
 
@@ -328,114 +329,112 @@ def _widgets():
     return Pill, Seg
 
 
-def gui(start_file=None):
+def _build(root, cv, z, ox, oy, icon, st):
+    """Draw the whole window at zoom z, with the 900x580 layout offset by (ox, oy) to sit centred."""
     import math
     import tkinter as tk
     from tkinter import filedialog
-    Pill, Seg = _widgets()
+    Pill, Seg = _widgets(z)
     W, H = 900, 580
     CX, CY, R, r = 250, 330, 185, 76          # the wheel, left side
     PX, PY, PW = 480, 120, 390                # the panel, right side
-    root = tk.Tk()
-    root.title("Crunchwheel")
-    root.configure(bg=BG)
-    root.resizable(False, False)
-    cv = tk.Canvas(root, width=W, height=H, bg=BG, highlightthickness=0)
-    cv.pack()
-    icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.png")
-    icon = tk.PhotoImage(file=icon_path) if os.path.exists(icon_path) else None
-    if icon:
-        root.iconphoto(True, icon)
+
+    def px(v):
+        return round(v * z)
+
+    def box(rad):   # bounding box of a circle around the wheel's centre
+        return px(CX - rad), px(CY - rad), px(CX + rad), px(CY + rad)
 
     # soft coloured glows behind everything (stacked circles fading into the background)
     for x, y, rad, col in ((40, 560, 300, "#3a2a7a"), (860, 520, 280, "#5a1f4c"), (620, 20, 260, "#14305e")):
+        x, y = px(x), px(y)
+        x += -ox if x < px(W / 2) else ox   # keep the glows in the window's corners
+        y += -oy if y < px(H / 2) else oy
         for k in range(14, 0, -1):
-            rr = rad * k / 14
+            rr = px(rad) * k / 14
             cv.create_oval(x - rr, y - rr, x + rr, y + rr, outline="", fill=_mix(BG, col, 0.5 * (1 - k / 14) ** 1.4))
     if icon:
-        small = icon.subsample(2)
-        cv.create_image(36, 46, image=small)
+        small = icon.zoom(max(1, round(4 * z))).subsample(8)
+        cv.create_image(px(36), px(46), image=small)
         cv.small_icon = small
-    cv.create_text(74, 34, text="Crunchwheel", anchor="w", fill=TEXT, font=("Segoe UI Semibold", 19))
-    cv.create_text(75, 60, text="Drop a video or audio file, pick a size, send it.", anchor="w",
+    cv.create_text(px(74), px(34), text="Crunchwheel", anchor="w", fill=TEXT, font=("Segoe UI Semibold", 19))
+    cv.create_text(px(75), px(60), text="Drop a video or audio file, pick a size, send it.", anchor="w",
                    fill=MUTED, font=("Segoe UI", 10))
 
-    st = {"file": None, "info": None, "busy": False, "mode": "idle", "ring": None, "pct": None,
-          "mute": False, "fmt": "mp4", "unit": "mb"}
     F, FB, FS = ("Segoe UI", 10), ("Segoe UI Semibold", 10), ("Segoe UI", 9)
 
     def button(parent, text, fn, primary=False, bg=None):
         return Pill(parent, text, fn, primary, bg or FIELD)
 
     # ---------- the panel (right) ----------
-    panel = tk.Frame(cv, bg=PANEL, padx=18, pady=14, highlightthickness=1, highlightbackground=LINE)
-    panel_id = cv.create_window(PX, PY, window=panel, anchor="nw", width=PW)
+    panel = tk.Frame(cv, bg=PANEL, padx=px(18), pady=px(14), highlightthickness=1, highlightbackground=LINE)
+    panel_id = cv.create_window(px(PX), px(PY), window=panel, anchor="nw", width=px(PW))
     tk.Label(panel, text="File format", bg=PANEL, fg=MUTED, font=FS).pack(anchor="w")
     fmt_menu = Seg(panel, [("MP4", "mp4"), ("WebM", "webm")], lambda v: set_fmt(v), PW - 36)
-    fmt_menu.pack(anchor="w", pady=(6, 4))
+    fmt_menu.pack(anchor="w", pady=(px(6), px(4)))
     rec = tk.Label(panel, text="", bg=PANEL, fg="#c3b8ff", font=FS, anchor="w")
     rec.pack(fill="x")
 
-    row = tk.Frame(panel, bg=PANEL); row.pack(fill="x", pady=(12, 0))
+    row = tk.Frame(panel, bg=PANEL); row.pack(fill="x", pady=(px(12), 0))
     tk.Label(row, text="Size", bg=PANEL, fg=MUTED, font=FS).pack(side="left")
     pct_lbl = tk.Label(row, text="", bg=PANEL, fg=TEXT, font=("Segoe UI Semibold", 11)); pct_lbl.pack(side="right")
 
-    SW, SH = PW - 36, 34   # slider: drawn by hand so it matches the dark look
+    SW, SH = px(PW - 36), px(34)   # slider: drawn by hand so it matches the dark look
     slider = tk.Canvas(panel, width=SW, height=SH, bg=PANEL, highlightthickness=0, takefocus=1, cursor="hand2")
-    slider.pack(fill="x", pady=(2, 4))
+    slider.pack(fill="x", pady=(px(2), px(4)))
     sl = {"pct": 50.0}
 
     def draw_slider():
         slider.delete("all")
-        x, y = 12 + (SW - 24) * sl["pct"] / 100, SH / 2
-        slider.create_line(12, y, SW - 12, y, fill=_mix(PANEL, "#ffffff", .14), width=6, capstyle="round")
-        slider.create_line(12, y, x, y, fill=ACCENT, width=6, capstyle="round")
-        for rad, t in ((15, .16), (12, .30)):   # soft glow
+        x, y = px(12) + (SW - px(24)) * sl["pct"] / 100, SH / 2
+        slider.create_line(px(12), y, SW - px(12), y, fill=_mix(PANEL, "#ffffff", .14), width=px(6), capstyle="round")
+        slider.create_line(px(12), y, x, y, fill=ACCENT, width=px(6), capstyle="round")
+        for rad, t in ((px(15), .16), (px(12), .30)):   # soft glow
             slider.create_oval(x - rad, y - rad, x + rad, y + rad, fill=_mix(PANEL, ACCENT, t), outline="")
-        slider.create_oval(x - 9, y - 9, x + 9, y + 9, fill="white", outline="")
+        slider.create_oval(x - px(9), y - px(9), x + px(9), y + px(9), fill="white", outline="")
 
-    def slide_to(px):
+    def slide_to(at):
         if st["busy"] or not st["file"]:
             return
-        sl["pct"] = max(0.1, min(100, (px - 12) / (SW - 24) * 100))
+        sl["pct"] = max(0.1, min(100, (at - px(12)) / (SW - px(24)) * 100))
         set_entry(sl["pct"] / 100 * os.path.getsize(st["file"]) / MB)
     slider.bind("<Button-1>", lambda e: (slider.focus_set(), slide_to(e.x)))
     slider.bind("<B1-Motion>", lambda e: slide_to(e.x))
-    slider.bind("<Left>", lambda e: slide_to(12 + (SW - 24) * (sl["pct"] - 1) / 100))
-    slider.bind("<Right>", lambda e: slide_to(12 + (SW - 24) * (sl["pct"] + 1) / 100))
+    slider.bind("<Left>", lambda e: slide_to(px(12) + (SW - px(24)) * (sl["pct"] - 1) / 100))
+    slider.bind("<Right>", lambda e: slide_to(px(12) + (SW - px(24)) * (sl["pct"] + 1) / 100))
 
     row2 = tk.Frame(panel, bg=PANEL); row2.pack(fill="x")
     facts = tk.Frame(row2, bg=PANEL); facts.pack(side="left")
     orig_lbl = tk.Label(facts, text="", bg=PANEL, fg=TEXT, font=F, anchor="w"); orig_lbl.pack(anchor="w")
-    trow = tk.Frame(facts, bg=PANEL); trow.pack(anchor="w", pady=(2, 0))
+    trow = tk.Frame(facts, bg=PANEL); trow.pack(anchor="w", pady=(px(2), 0))
     tk.Label(trow, text="Target size:", bg=PANEL, fg=TEXT, font=FB).pack(side="left")
     target_var = tk.StringVar()
     target = tk.Entry(trow, textvariable=target_var, width=7, justify="right", font=FB, bg=FIELD, fg=TEXT,
                       insertbackground=TEXT, relief="flat", highlightthickness=1, highlightcolor=ACCENT,
                       highlightbackground=LINE, disabledbackground=FIELD)
-    target.pack(side="left", padx=6, ipady=2)
+    target.pack(side="left", padx=px(6), ipady=px(2))
     tk.Label(trow, text="MB", bg=PANEL, fg=TEXT, font=FB).pack(side="left")
     reset_btn = button(row2, "↺ Reset", lambda: reset_controls())
     reset_btn.pack(side="right")
-    hint = tk.Label(panel, text="", bg=PANEL, fg=WARN, font=FS, anchor="w", justify="left", wraplength=PW - 40)
-    hint.pack(fill="x", pady=(8, 0))
-    tk.Frame(panel, bg=LINE, height=1).pack(fill="x", pady=10)
+    hint = tk.Label(panel, text="", bg=PANEL, fg=WARN, font=FS, anchor="w", justify="left", wraplength=px(PW - 40))
+    hint.pack(fill="x", pady=(px(8), 0))
+    tk.Frame(panel, bg=LINE, height=1).pack(fill="x", pady=px(10))
     row3 = tk.Frame(panel, bg=PANEL); row3.pack(fill="x")
     mute_btn = button(row3, "🔊 Sound on", lambda: toggle_mute())
     mute_btn.pack(side="left")
     go_btn = button(row3, "Shrink", lambda: start(), primary=True)
     go_btn.pack(side="right")
 
-    bar = tk.Frame(cv, bg=HUB, padx=6, pady=5)
-    cv.create_window(W / 2, 553, window=bar)
+    bar = tk.Frame(cv, bg=HUB, padx=px(6), pady=px(5))
+    cv.create_window(px(W / 2), px(553), window=bar)
 
     def set_bar(text, buttons=()):
         for wdg in bar.winfo_children():
             wdg.destroy()
         if text:
-            tk.Label(bar, text=text, bg=HUB, fg=TEXT, font=F, padx=8, wraplength=360, justify="center").pack(side="left")
+            tk.Label(bar, text=text, bg=HUB, fg=TEXT, font=F, padx=px(8), wraplength=px(360), justify="center").pack(side="left")
         for label, fn, primary in buttons:
-            button(bar, label, fn, primary, bg="#2c2740").pack(side="left", padx=3)
+            button(bar, label, fn, primary, bg="#2c2740").pack(side="left", padx=px(3))
 
     # ---------- panel logic ----------
     def target_mb():
@@ -452,6 +451,7 @@ def gui(start_file=None):
         set_entry(mb)
 
     def on_target_typed(*_):
+        st["target"] = target_var.get()
         if not st["file"]:
             return
         mb, size = target_mb(), os.path.getsize(st["file"])
@@ -517,7 +517,7 @@ def gui(start_file=None):
             render()
             file_hub()
     unit_seg = Seg(cv, [("MB", "mb"), ("% of original", "pct")], on_unit, 250)
-    unit_id = cv.create_window(CX, 112, window=unit_seg, state="hidden")
+    unit_id = cv.create_window(px(CX), px(112), window=unit_seg, state="hidden")
 
     # ---------- the wheel (left) ----------
     def slice_list():
@@ -534,7 +534,7 @@ def gui(start_file=None):
 
     def pt(rad, deg):   # deg: 0 = top, clockwise
         a = math.radians(deg - 90)
-        return CX + rad * math.cos(a), CY + rad * math.sin(a)
+        return px(CX + rad * math.cos(a)), px(CY + rad * math.sin(a))
 
     def slice_fill(i, hover=False):
         name, mb, _ = slice_list()[i]
@@ -556,29 +556,29 @@ def gui(start_file=None):
         cv.itemconfigure(panel_id, state="hidden" if mode == "idle" else "normal")
         cv.itemconfigure(unit_id, state="hidden" if mode == "idle" else "normal")
         if mode == "idle":
-            x0, y0, x1, y1 = 60, 140, W - 60, 500
+            x0, y0, x1, y1 = px(60), px(140), px(W - 60), px(500)
             cv.create_rectangle(x0, y0, x1, y1, fill=HUB, outline=_mix(HUB, TEXT, .3), dash=(6, 4), tags=("dyn", "drop"))
-            cv.create_text(W / 2, 280, text="⬇", fill=ACCENT, font=("Segoe UI", 34), tags=("dyn", "drop"))
-            cv.create_text(W / 2, 340, text="Drop a video or audio file", fill=TEXT,
+            cv.create_text(px(W / 2), px(280), text="⬇", fill=ACCENT, font=("Segoe UI", 34), tags=("dyn", "drop"))
+            cv.create_text(px(W / 2), px(340), text="Drop a video or audio file", fill=TEXT,
                            font=("Segoe UI Semibold", 14), tags=("dyn", "drop"))
-            cv.create_text(W / 2, 368, text="or click to choose one", fill=MUTED, font=F, tags=("dyn", "drop"))
+            cv.create_text(px(W / 2), px(368), text="or click to choose one", fill=MUTED, font=F, tags=("dyn", "drop"))
             cv.tag_bind("drop", "<Button-1>", lambda e: choose(filedialog.askopenfilename()))
             return
         size = os.path.getsize(f)
         dim = mode in ("busy", "done")
-        cv.create_oval(CX - R - 6, CY - R - 6, CX + R + 6, CY + R + 6, fill=_mix(BG, HUB, .8), outline=LINE, tags="dyn")
+        cv.create_oval(*box(R + 6), fill=_mix(BG, HUB, .8), outline=LINE, tags="dyn")
         items = slice_list()
         step = 360 / len(items)
         for i, (name, mb, note) in enumerate(items):
             off = is_off(mb)
             tag = f"s{i}"
             # Tk arcs: degrees anticlockwise from 3 o'clock
-            cv.create_arc(CX - R, CY - R, CX + R, CY + R, start=90 - (i * step + step / 2), extent=step,
+            cv.create_arc(*box(R), start=90 - (i * step + step / 2), extent=step,
                           style="pieslice", fill=slice_fill(i), outline=LINE, width=1, tags=("dyn", tag, tag + "bg"))
             lx, ly = pt((R + r) / 2 + 6, i * step)
             faint = _mix(TEXT, BG, .6) if dim or off else TEXT
-            cv.create_text(lx, ly - 9, text=name, fill=faint, font=("Segoe UI Semibold", 11), tags=("dyn", tag))
-            cv.create_text(lx, ly + 10, text=note, fill=_mix(MUTED, BG, .5) if dim or off else "#d6d2e4",
+            cv.create_text(lx, ly - px(9), text=name, fill=faint, font=("Segoe UI Semibold", 11), tags=("dyn", tag))
+            cv.create_text(lx, ly + px(10), text=note, fill=_mix(MUTED, BG, .5) if dim or off else "#d6d2e4",
                            font=FS, tags=("dyn", tag))
             for ev in ("<Enter>", "<Leave>", "<Button-1>"):
                 cv.tag_unbind(tag, ev)
@@ -586,24 +586,24 @@ def gui(start_file=None):
                 cv.tag_bind(tag, "<Enter>", lambda e, i=i: (cv.itemconfigure(f"s{i}bg", fill=slice_fill(i, True)), cv.config(cursor="hand2")))
                 cv.tag_bind(tag, "<Leave>", lambda e, i=i: (cv.itemconfigure(f"s{i}bg", fill=slice_fill(i)), cv.config(cursor="")))
                 cv.tag_bind(tag, "<Button-1>", lambda e, mb=mb: set_target(mb) if mb else (target.focus_set(), target.select_range(0, "end")))
-        cv.create_oval(CX - r, CY - r, CX + r, CY + r, fill=HUB, outline=LINE, tags=("dyn", "hub"))
+        cv.create_oval(*box(r), fill=HUB, outline=LINE, tags=("dyn", "hub"))
         if dim:
-            cv.create_oval(CX - r + 8, CY - r + 8, CX + r - 8, CY + r - 8, outline="#2a2540", width=5, tags="dyn")
-            st["ring"] = cv.create_arc(CX - r + 8, CY - r + 8, CX + r - 8, CY + r - 8, start=90, extent=0,
-                                       style="arc", outline=GREEN if mode == "done" else ACCENT, width=5, tags="dyn")
+            cv.create_oval(*box(r - 8), outline="#2a2540", width=px(5), tags="dyn")
+            st["ring"] = cv.create_arc(*box(r - 8), start=90, extent=0,
+                                       style="arc", outline=GREEN if mode == "done" else ACCENT, width=px(5), tags="dyn")
         cv.tag_bind("hub", "<Button-1>", lambda e: reset() if not st["busy"] else None)
 
     def hub(lines):
         """lines: (text, colour, font) top to bottom, centred in the hub."""
         cv.delete("hubtext")
         total = sum(fnt[1] * 1.9 for _, _, fnt in lines)
-        y = CY - total / 2
+        y = px(CY) - total / 2 * z
         ids = []
         for text, col, fnt in lines:
-            y += fnt[1] * 0.95
-            ids.append(cv.create_text(CX, y, text=text, fill=col, font=fnt, width=2 * r - 22,
+            y += fnt[1] * 0.95 * z
+            ids.append(cv.create_text(px(CX), y, text=text, fill=col, font=fnt, width=px(2 * r - 22),
                                       justify="center", tags=("dyn", "hubtext", "hub")))
-            y += fnt[1] * 0.95
+            y += fnt[1] * 0.95 * z
         return ids
 
     def progress(f):
@@ -622,6 +622,7 @@ def gui(start_file=None):
 
     # ---------- flow ----------
     def reset():
+        st["result"] = None
         st.update(file=None, info=None, mode="idle", pct=None, ring=None)
         render()
         set_bar("")
@@ -633,7 +634,7 @@ def gui(start_file=None):
             info = probe(path)
         except ValueError as ex:
             return set_bar(str(ex))
-        st.update(file=path, info=info, mode="pick", pct=None, ring=None)
+        st.update(file=path, info=info, mode="pick", pct=None, ring=None, result=None)
         orig_lbl.config(text=f"Original size: {os.path.getsize(path) / MB:.1f} MB")
         render()
         file_hub()
@@ -642,7 +643,7 @@ def gui(start_file=None):
         set_bar("Pick a size on the wheel or the slider, then Shrink.")
 
     def back_to_pick(src):   # same file, keep the slider, format and mute as they were
-        st.update(file=src, mode="pick", pct=None, ring=None)
+        st.update(file=src, mode="pick", pct=None, ring=None, result=None)
         render()
         file_hub()
         set_panel_enabled(True)
@@ -673,7 +674,7 @@ def gui(start_file=None):
     def finish(src, out, msg):
         st["busy"] = False
         if out:
-            st.update(mode="done", pct=None)
+            st.update(mode="done", pct=None, result=(src, out, msg))
             render()
             progress(1)
             hub([("DONE", MUTED, ("Segoe UI", 8)), (f"{os.path.getsize(out) / MB:.2f} MB", TEXT, ("Segoe UI Semibold", 18)),
@@ -687,16 +688,85 @@ def gui(start_file=None):
             set_bar(msg, [("Choose another file", reset, False)])
 
     root.bind("<Escape>", lambda e: reset() if not st["busy"] and st["file"] else None)
-    if os.name == "nt":
-        enable_file_drop(root, lambda files: choose(files[0]))   # also shows the window, so the frame exists
-        import ctypes   # dark title bar on Windows 10/11 (attribute 20 = use immersive dark mode)
-        on = ctypes.c_int(1)
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(int(root.wm_frame(), 16)), 20,
-                                                   ctypes.byref(on), ctypes.sizeof(on))
     draw_slider()
     render()
+    if st["file"]:   # rebuilt after a resize: put the file and settings back
+        saved, result, fmt, mute = st["target"], st["result"], st["fmt"], st["mute"]
+        st["mode"] = "pick"
+        orig_lbl.config(text=f"Original size: {os.path.getsize(st['file']) / MB:.1f} MB")
+        render()
+        file_hub()
+        set_panel_enabled(True)
+        set_fmt(fmt)
+        toggle_mute(mute)
+        target_var.set(saved)
+        set_bar("Pick a size on the wheel or the slider, then Shrink.")
+        if result:
+            set_panel_enabled(False)
+            finish(*result)
+    return choose
+
+
+def gui(start_file=None):
+    import tkinter as tk
+    if os.name == "nt":
+        import ctypes   # without this Windows stretches the window as a bitmap, which looks fuzzy
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    root = tk.Tk()
+    root.title("Crunchwheel")
+    root.configure(bg=BG)
+    icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.png")
+    icon = tk.PhotoImage(file=icon_path) if os.path.exists(icon_path) else None
+    if icon:
+        root.iconphoto(True, icon)
+
+    # start at the usual size for this screen's scaling; the window can only grow from there
+    base = min(root.winfo_fpixels("1i") / 96, root.winfo_screenwidth() / 920, root.winfo_screenheight() / 660)
+    size = round(900 * base), round(580 * base)
+    root.geometry("%dx%d" % size)
+    root.minsize(*size)
+    cv = tk.Canvas(root, bg=BG, highlightthickness=0)
+    cv.pack(fill="both", expand=True)
+
+    st = {"file": None, "info": None, "busy": False, "mode": "idle", "ring": None, "pct": None,
+          "mute": False, "target": "", "result": None, "fmt": "mp4", "unit": "mb"}
+    ui = {"size": None, "job": None, "choose": None}
+
+    def draw():
+        ui["job"] = None
+        if st["busy"]:   # don't tear down the progress ring mid-encode; try again shortly
+            ui["job"] = root.after(300, draw)
+            return
+        w, h = ui["size"]
+        z = min(w / 900, h / 580)
+        ox, oy = round((w - 900 * z) / 2), round((h - 580 * z) / 2)
+        for child in cv.winfo_children():
+            child.destroy()
+        cv.delete("all")
+        cv.configure(scrollregion=(-ox, -oy, w - ox, h - oy), cursor="")
+        cv.xview_moveto(0)
+        cv.yview_moveto(0)
+        root.tk.call("tk", "scaling", z * 96 / 72)   # point-size fonts grow with the window
+        ui["choose"] = _build(root, cv, z, ox, oy, icon, st)
+
+    def resized(e):
+        if (e.width, e.height) != ui["size"]:
+            ui["size"] = e.width, e.height
+            if ui["job"]:
+                root.after_cancel(ui["job"])
+            ui["job"] = root.after(80, draw)
+
+    if os.name == "nt":
+        enable_file_drop(root, lambda files: ui["choose"](files[0]))   # also shows the window, so the frame exists
+        on = ctypes.c_int(1)   # dark title bar on Windows 10/11 (attribute 20 = use immersive dark mode)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(int(root.wm_frame(), 16)), 20,
+                                                   ctypes.byref(on), ctypes.sizeof(on))
+    root.update()
+    ui["size"] = cv.winfo_width(), cv.winfo_height()
+    draw()
+    cv.bind("<Configure>", resized)
     if start_file:
-        choose(start_file)
+        ui["choose"](start_file)
     root.mainloop()
 
 
