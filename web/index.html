@@ -576,10 +576,18 @@ async function start() {
     const name = f.name.replace(/\.[^.]+$/, "") + `_${target}MB${muted ? "_muted" : ""}.${ext}`;
     const url = URL.createObjectURL(new Blob([data], { type }));
     const save = () => Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    // Phones can't write to Photos directly; the share sheet has "Save Video" (iPhone) or Gallery/Photos (Android).
+    const shareFile = new File([data], name, { type });
+    const canPhoto = info.hasVideo && matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [shareFile] });
+    const toPhotos = async () => {
+      try { await navigator.share({ files: [shareFile] }); }
+      catch (e) { if (e.name !== "AbortError") bar("Couldn't open the share sheet. Use Download instead.", [["Download", save, true]]); }
+    };
     progress(1); setMode("done");
     hub(`<div><div class="cap">Done</div><div class="big">${mbText(data.length)}</div><div class="size">was ${mbText(f.size)}</div></div>`);
     bar(`Took ${Math.round((performance.now() - t0) / 1000)}s (browser encoder).`,
-        [["Download", save, true], ["Try another size", () => backToPick(f)], ["New file", reset]]);
+        [...(canPhoto ? [["Save to Photos", toPhotos, true]] : []), ["Download", save, !canPhoto],
+         ["Try another size", () => backToPick(f)], ["New file", reset]]);
   } catch (e) {
     setMode("pick");
     hub(`<div><div class="cap">Stopped</div><div class="name">${esc(f.name)}</div></div>`);
