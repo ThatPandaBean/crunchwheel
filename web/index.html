@@ -586,7 +586,7 @@ async function start() {
     progress(1); setMode("done");
     hub(`<div><div class="cap">Done</div><div class="big">${mbText(data.length)}</div><div class="size">was ${mbText(f.size)}</div></div>`);
     bar(`Took ${Math.round((performance.now() - t0) / 1000)}s (browser encoder).`,
-        [...(canPhoto ? [["Save to Photos", toPhotos, true]] : []), ["Download", save, !canPhoto],
+        [...(canPhoto ? [["Save to Photos", toPhotos, true]] : [["Download", save, true]]),
          ["Try another size", () => backToPick(f)], ["New file", reset]]);
   } catch (e) {
     setMode("pick");
