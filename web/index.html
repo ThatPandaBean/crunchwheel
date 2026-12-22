@@ -415,7 +415,7 @@ function defaultMb() {
   return unit === "mb" && under.length ? under[0] : round1(file.size / MB / 2);
 }
 function resetControls() {
-  muted = false; $("fmt").value = "mp4";
+  muted = false; $("fmt").value = "mp4"; $("fmt").onchange();
   showMute();
   setTarget(defaultMb());
 }

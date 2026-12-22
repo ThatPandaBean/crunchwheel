@@ -50,7 +50,7 @@ def too_small(duration, min_kbps):
 
 def probe(path):
     out = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format",
-                          "-show_streams", path], capture_output=True, text=True,
+                          "-show_streams", path], capture_output=True, encoding="utf-8", errors="replace",
                          creationflags=NO_WINDOW)
     if out.returncode:
         raise ValueError("FFmpeg can't read this file. Is it a video or audio file?")
@@ -83,7 +83,7 @@ def gpu_encoder(codec="h264"):
 def run_ffmpeg(args, duration, on_progress, lo, hi):
     """Run ffmpeg, reporting progress between lo and hi (0..1)."""
     p = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-nostats", "-progress", "pipe:1", *args],
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
                          creationflags=NO_WINDOW)
     err = []
     threading.Thread(target=lambda: err.extend(p.stderr), daemon=True).start()
@@ -117,7 +117,8 @@ def output_path(src, target_mb, ext, tag=""):
 
 
 def encode(src, out, s, duration, enc, on_progress):
-    scale = ("scale=w='if(gte(iw,ih),-2,min(iw,{h}))':h='if(gte(iw,ih),min(ih,{h}),-2)'"
+    # both sides even: the encoders refuse odd sizes
+    scale = ("scale=w='if(gte(iw,ih),-2,trunc(min(iw,{h})/2)*2)':h='if(gte(iw,ih),trunc(min(ih,{h})/2)*2,-2)'"
              .format(h=s["height"]))
     v, a = s["video_kbps"], s["audio_kbps"]
     rate = ["-b:v", f"{v}k", "-maxrate", f"{int(v * 1.5)}k", "-bufsize", f"{v * 2}k"]
@@ -159,36 +160,41 @@ def shrink(src, target_mb, on_progress=lambda f: None, on_status=lambda t: None,
     out = output_path(src, target_mb, ".webm" if webm else ".mp4" if has_video else ".m4a", "_muted" if mute else "")
     t0 = time.time()
 
-    if not has_video:
-        on_status(f"Encoding audio at {s['audio_kbps']} kbps...")
-        run_ffmpeg(["-i", src, "-map", "0:a:0", "-vn", "-c:a", "libopus" if webm else "aac", "-b:a",
-                    f"{s['audio_kbps']}k", out], duration, on_progress, 0, 1)
-        attempts = []
-    else:
-        gpu, cpu = (gpu_encoder("vp9"), "libvpx-vp9") if webm else (gpu_encoder("h264"), "libx264")
-        # GPU first for speed, one quick GPU retry if it overshot, then CPU two-pass, then one CPU retry
-        attempts = ([(gpu, s), (gpu, None)] if gpu else []) + [(cpu, s), (cpu, None)]
-    last = None   # size of the last attempt that finished
+    try:
+        if not has_video:
+            on_status(f"Encoding audio at {s['audio_kbps']} kbps...")
+            run_ffmpeg(["-i", src, "-map", "0:a:0", "-vn", "-c:a", "libopus" if webm else "aac", "-b:a",
+                        f"{s['audio_kbps']}k", out], duration, on_progress, 0, 1)
+            attempts = []
+        else:
+            gpu, cpu = (gpu_encoder("vp9"), "libvpx-vp9") if webm else (gpu_encoder("h264"), "libx264")
+            # GPU first for speed, one quick GPU retry if it overshot, then CPU two-pass, then one CPU retry
+            attempts = ([(gpu, s), (gpu, None)] if gpu else []) + [(cpu, s), (cpu, None)]
+        last = None   # size of the last attempt that finished
 
-    for enc, settings in attempts:
-        if settings is None:   # retry: aim lower by however much the last try overshot
-            if last is None:
-                continue
-            settings = dict(s, video_kbps=int(s["video_kbps"] / (last / limit) * 0.95))
-        on_progress(0)
-        cpu = enc in ("libx264", "libvpx-vp9")
-        name = "CPU two-pass" if cpu else "GPU (" + enc.split("_")[1].upper() + ")"
-        on_status(f"Encoding with {name}: {settings['height']}p, "
-                  f"{settings['video_kbps']} kbps video...")
-        try:
-            encode(src, out, settings, duration, enc, on_progress)
-        except RuntimeError:
-            if cpu:
-                raise
-            continue   # GPU choked on this file; the CPU attempt is next
-        last = os.path.getsize(out)
-        if last <= limit:
-            break
+        for enc, settings in attempts:
+            if settings is None:   # retry: aim lower by however much the last try overshot
+                if last is None:
+                    continue
+                settings = dict(s, video_kbps=int(s["video_kbps"] / (last / limit) * 0.95))
+            on_progress(0)
+            cpu = enc in ("libx264", "libvpx-vp9")
+            name = "CPU two-pass" if cpu else "GPU (" + enc.split("_")[1].upper() + ")"
+            on_status(f"Encoding with {name}: {settings['height']}p, "
+                      f"{settings['video_kbps']} kbps video...")
+            try:
+                encode(src, out, settings, duration, enc, on_progress)
+            except RuntimeError:
+                if cpu:
+                    raise
+                continue   # GPU choked on this file; the CPU attempt is next
+            last = os.path.getsize(out)
+            if last <= limit:
+                break
+    except Exception:   # don't leave a broken file in Downloads
+        if os.path.exists(out):
+            os.remove(out)
+        raise
     final = os.path.getsize(out)
     if final > limit:
         os.remove(out)
@@ -231,9 +237,9 @@ def enable_file_drop(root, callback):
         return user32.CallWindowProcW(old, h, msg, wp, lp)
 
     def poll():
+        root.after(150, poll)   # first, so one bad file can't stop later drops
         while pending:
             callback(pending.pop(0))
-        root.after(150, poll)
 
     pending = []
     root._drop_proc = WNDPROC(proc)  # keep a reference or Windows calls freed memory

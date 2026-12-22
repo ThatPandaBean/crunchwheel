@@ -63,6 +63,7 @@ then close and reopen PowerShell (or restart the PC) and try again. The browser 
 
 - `crunchwheel.py`: the desktop app and the size logic
 - `Crunchwheel.bat`: launches the desktop app from source
+- `test_crunchwheel.py`: shrinks small generated clips and checks the results
 - `Crunchwheel.exe`: the same app as one file (not in git; rebuild with `pip install pyinstaller`, then `pyinstaller --onefile --windowed --name Crunchwheel --icon icon.png --add-data "icon.png;." crunchwheel.py`). It still needs FFmpeg installed.
 - `icon.png`: the desktop window icon (`web/icon.svg` is the same design)
 - `web/index.html`: the browser version (same size logic)
